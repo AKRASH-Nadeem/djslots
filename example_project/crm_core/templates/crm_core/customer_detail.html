@@ -1,0 +1,21 @@
+{% extends "crm_core/base.html" %}
+{% load djslots %}
+
+{% block content %}
+<div style="display:grid;grid-template-columns:2fr 1fr;gap:1.5rem;">
+  <div class="card">
+    <h2>{{ customer.name }}</h2>
+    <p><strong>Plan:</strong> {{ customer.plan }}</p>
+    <p><strong>Status:</strong> {{ customer.status }}</p>
+    <div>
+      {% slot_items "crm.customer.detail.actions" object=customer as detail_actions %}
+      {% for act in detail_actions %}
+        <a class="btn" href="{{ act.url }}">{{ act.label }}</a>
+      {% endfor %}
+    </div>
+  </div>
+  <div>
+    {% slot "crm.customer.detail.sidebar" object=customer %}
+  </div>
+</div>
+{% endblock %}

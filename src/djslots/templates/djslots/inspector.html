@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>djslots Inspector</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; margin: 2rem; color: #0f172a; background: #f8fafc; }
+    h1 { margin-bottom: 0.25rem; }
+    .meta { color: #475569; margin-bottom: 1.5rem; font-size: 0.9rem; }
+    .slot-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 1rem 1.25rem; margin-bottom: 1.25rem; }
+    .slot-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.5rem; }
+    .slot-name { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 700; font-size: 1rem; color: #0369a1; }
+    .badge { font-size: 0.75rem; padding: 2px 8px; border-radius: 999px; background: #e0f2fe; color: #0369a1; }
+    table { width: 100%; border-collapse: collapse; margin-top: 0.75rem; font-size: 0.875rem; }
+    th, td { text-align: left; padding: 0.4rem 0.6rem; border-bottom: 1px solid #f1f5f9; }
+    th { color: #64748b; font-weight: 600; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85em; }
+  </style>
+</head>
+<body>
+  <h1>djslots Inspector</h1>
+  <div class="meta">
+    Declared slots: <strong>{{ total_slots }}</strong> &middot;
+    Registered contributions: <strong>{{ total_contributions }}</strong> &middot;
+    <a href="?slots=1">Enable overlay</a> / <a href="?slots=0">Disable overlay</a>
+  </div>
+
+  {% for slot in slots %}
+  <div class="slot-card">
+    <div class="slot-header">
+      <span class="slot-name">{{ slot.name }}</span>
+      <span class="badge">{{ slot.stability }} &middot; since {{ slot.since }}</span>
+    </div>
+    <div>{{ slot.description }}</div>
+    {% if slot.aliases != "—" %}
+    <div class="meta" style="margin: 0.25rem 0 0;">Aliases: <code>{{ slot.aliases }}</code></div>
+    {% endif %}
+    {% if slot.contributions %}
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>App</th>
+          <th>Kind</th>
+          <th>Weight</th>
+          <th>Permissions</th>
+          <th>Last ms</th>
+          <th>Queries</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in slot.contributions %}
+        <tr>
+          <td><code>{{ c.id }}</code></td>
+          <td>{{ c.app }}</td>
+          <td>{{ c.kind }}</td>
+          <td>{{ c.weight }}</td>
+          <td><code>{{ c.permissions }}</code></td>
+          <td>{{ c.last_ms }}</td>
+          <td>{{ c.last_queries }}</td>
+          <td>{{ c.status }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="meta" style="margin-top: 0.5rem; margin-bottom: 0;">No contributions registered.</p>
+    {% endif %}
+  </div>
+  {% empty %}
+  <p>No slots declared.</p>
+  {% endfor %}
+
+  {% if undeclared %}
+  <div class="slot-card" style="border-color: #fca5a5;">
+    <div class="slot-header">
+      <span class="slot-name" style="color: #b91c1c;">Undeclared Slot Targets (E001)</span>
+    </div>
+    <ul>
+      {% for c in undeclared %}
+      <li><code>{{ c.id }}</code> &rarr; <code>{{ c.slot }}</code></li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+</body>
+</html>

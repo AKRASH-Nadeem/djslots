@@ -1,0 +1,12 @@
+{% extends "crm_core/base.html" %}
+{% load djslots %}
+
+{% block content %}
+<div class="grid">
+  <div class="card">
+    <h3>Active Customers</h3>
+    <p style="font-size:2rem;margin:0;font-weight:700;">{{ customer_count }}</p>
+  </div>
+  {% slot "crm.dashboard.widgets" %}
+</div>
+{% endblock %}

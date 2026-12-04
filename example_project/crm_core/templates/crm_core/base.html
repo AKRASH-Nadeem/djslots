@@ -1,0 +1,62 @@
+{% load djslots %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>{{ page_title|default:"ISP CRM" }}</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; display: flex; min-height: 100vh; background: #f8fafc; color: #0f172a; }
+    aside { width: 240px; background: #0f172a; color: #e2e8f0; padding: 1.25rem; }
+    aside h2 { margin: 0 0 1rem; font-size: 1.1rem; color: #38bdf8; }
+    nav ul { list-style: none; padding: 0; margin: 0; }
+    nav li { margin-bottom: 0.35rem; }
+    nav a { color: #cbd5e1; text-decoration: none; display: block; padding: 0.4rem 0.6rem; border-radius: 6px; }
+    nav a.active, nav a:hover { background: #1e293b; color: #fff; }
+    .nav-group { margin-top: 0.75rem; font-size: 0.75rem; text-transform: uppercase; color: #94a3b8; padding: 0.25rem 0.6rem; }
+    main { flex: 1; padding: 1.5rem 2rem; }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; border-bottom: 1px solid #e2e8f0; padding-bottom: 0.75rem; }
+    .btn { display: inline-block; padding: 0.4rem 0.8rem; border-radius: 6px; background: #0284c7; color: #fff; text-decoration: none; border: 0; cursor: pointer; font-size: 0.875rem; }
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 1rem 1.25rem; margin-bottom: 1rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1rem; }
+    table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid #e2e8f0; }
+    th, td { padding: 0.6rem 0.8rem; border-bottom: 1px solid #e2e8f0; text-align: left; }
+  </style>
+</head>
+<body>
+  <aside>
+    <h2>ISP CRM</h2>
+    <nav>
+      {% slot_menu "crm.nav.main" as nav_tree %}
+      <ul>
+        {% for entry in nav_tree %}
+          {% if entry.children %}
+            <li class="nav-group">{{ entry.label }}</li>
+            {% for child in entry.children %}
+              <li><a href="{{ child.url }}" class="{% if child.active %}active{% endif %}">{{ child.label }}</a></li>
+            {% endfor %}
+          {% else %}
+            <li><a href="{{ entry.url }}" class="{% if entry.active %}active{% endif %}">{{ entry.label }}</a></li>
+          {% endif %}
+        {% endfor %}
+      </ul>
+    </nav>
+    <p style="margin-top:2rem;font-size:0.75rem;color:#64748b;">
+      <a href="?slots=1" style="color:#38bdf8;">Overlay ON</a> &middot;
+      <a href="/__djslots__/" style="color:#38bdf8;">Inspector</a>
+    </p>
+  </aside>
+  <main>
+    <header>
+      <h1 style="margin:0;font-size:1.5rem;">{{ page_title }}</h1>
+      <div>
+        {% slot_items "crm.page.header.actions" as header_actions %}
+        {% for act in header_actions %}
+          <a class="btn" href="{{ act.url }}">{{ act.label }}</a>
+        {% endfor %}
+      </div>
+    </header>
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

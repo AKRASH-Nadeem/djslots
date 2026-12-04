@@ -1,0 +1,31 @@
+{% extends "crm_core/base.html" %}
+{% load djslots %}
+
+{% block content %}
+{% slot_items "crm.customer.list.row_actions" as row_actions %}
+<table>
+  <thead>
+    <tr>
+      <th>Name</th>
+      <th>Plan</th>
+      <th>Status</th>
+      <th>Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for customer in customers %}
+    <tr>
+      <td><a href="{% url 'crm_core:customer_detail' customer.pk %}">{{ customer.name }}</a></td>
+      <td>{{ customer.plan }}</td>
+      <td>{{ customer.status }}</td>
+      <td>
+        <a href="{% url 'crm_core:customer_detail' customer.pk %}">View</a>
+        {% for act in row_actions %}
+          &middot; <a href="{{ act.url }}">{{ act.label }}</a>
+        {% endfor %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

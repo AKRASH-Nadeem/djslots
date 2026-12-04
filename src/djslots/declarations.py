@@ -1,0 +1,48 @@
+"""Slot declarations and stability markers for djslots."""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from enum import StrEnum
+from types import MappingProxyType
+
+from djslots.contributions import ALL_KINDS
+
+SLOT_NAME_RE = re.compile(r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){2,}$")
+
+
+class Stability(StrEnum):
+    """Stability level of a declared slot."""
+
+    STABLE = "stable"
+    EXPERIMENTAL = "experimental"
+    DEPRECATED = "deprecated"
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SlotSpec:
+    """Contract declared by a host app for an extension point."""
+
+    name: str
+    description: str
+    kinds: frozenset[type] = ALL_KINDS
+    context: Mapping[str, type] = field(default_factory=lambda: MappingProxyType({}))
+    stability: Stability = Stability.STABLE
+    since: str = "0.1"
+    aliases: tuple[str, ...] = ()
+    max_contributions: int | None = None
+
+    def __post_init__(self) -> None:
+        if not SLOT_NAME_RE.match(self.name):
+            raise ValueError(
+                f"Invalid slot name {self.name!r}: must match {SLOT_NAME_RE.pattern!r} "
+                "(e.g. 'crm.customer.detail.sidebar')."
+            )
+        if not self.description.strip():
+            raise ValueError(f"SlotSpec {self.name!r} requires a non-empty description.")
+        if not isinstance(self.context, MappingProxyType):
+            object.__setattr__(self, "context", MappingProxyType(dict(self.context)))
+        if not isinstance(self.kinds, frozenset):
+            object.__setattr__(self, "kinds", frozenset(self.kinds))
