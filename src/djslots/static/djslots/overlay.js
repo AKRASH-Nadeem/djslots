@@ -107,4 +107,5 @@
   }
   window.addEventListener("resize", renderOverlay);
   window.addEventListener("scroll", renderOverlay, { passive: true });
+  document.addEventListener("htmx:afterSwap", renderOverlay);
 })();

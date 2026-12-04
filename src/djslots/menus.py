@@ -69,16 +69,30 @@ def _resolve_url(contribution: MenuItem | Action, ctx: SlotContext, slot_name: s
 
 def _is_active(contribution: MenuItem | Action, resolved_url: str, ctx: SlotContext) -> bool:
     resolver_match = getattr(ctx.request, "resolver_match", None)
-    if resolver_match is None:
-        return False
+    request_path = getattr(ctx.request, "path", "") or ""
     if not contribution.url_name:
-        return bool(resolved_url and getattr(ctx.request, "path", "") == resolved_url)
+        return bool(resolved_url and request_path == resolved_url)
     if contribution.url_args:
-        return bool(getattr(ctx.request, "path", "") == resolved_url)
-    return bool(
+        if request_path == resolved_url:
+            return True
+    elif resolver_match is not None and (
         resolver_match.view_name == contribution.url_name
         or resolver_match.url_name == contribution.url_name
-    )
+    ):
+        return True
+
+    if isinstance(contribution, MenuItem):
+        if resolver_match is not None and (
+            resolver_match.view_name in contribution.active_url_names
+            or resolver_match.url_name in contribution.active_url_names
+        ):
+            return True
+        if contribution.active_prefixes and any(
+            request_path.startswith(prefix) for prefix in contribution.active_prefixes
+        ):
+            return True
+
+    return False
 
 
 def _make_debug_meta(contribution: Contribution) -> DebugItemMeta | None:

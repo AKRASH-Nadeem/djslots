@@ -170,6 +170,11 @@ def render_slot_prod(context: Context, name: str, **kwargs: Any) -> str:
 
 def _maybe_overlay_script(request: Any) -> str:
     """Inject overlay.js once per request if ?slots=1 or djslots_overlay cookie is set."""
+    is_htmx = getattr(request, "htmx", False) or (
+        getattr(request, "headers", {}).get("HX-Request") == "true"
+    )
+    if is_htmx:
+        return ""
     state = get_request_state(request)
     if state.overlay_script_injected:
         return ""
@@ -210,6 +215,19 @@ def render_slot_debug(context: Context, name: str, **kwargs: Any) -> str:
             name,
             count,
         )
+
+    spec = registry._snapshot.slots.get(name)
+    if spec is not None and spec.context:
+        for key, expected_type in spec.context.items():
+            val = kwargs.get(key)
+            if val is not None and not isinstance(val, expected_type):
+                logger.warning(
+                    "Slot %r kwarg %r expected %s, got %s.",
+                    name,
+                    key,
+                    expected_type.__name__,
+                    type(val).__name__,
+                )
 
     contributions = registry._snapshot.by_slot.get(name, ())
     renderable = [

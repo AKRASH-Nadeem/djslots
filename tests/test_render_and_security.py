@@ -126,10 +126,20 @@ def test_href_scheme_validation() -> None:
         Action(id="testapp.xss2", slot="tests.page.main", label="Bad", href="data:text/html,hi")
 
 
-def test_partial_syntax_rejected_in_v1() -> None:
-    with pytest.raises(ValueError, match="partial addressing arrives in V1.1"):
+def test_partial_syntax_allowed_on_django_6(monkeypatch: pytest.MonkeyPatch) -> None:
+    import django
+
+    c = TemplateContribution(
+        id="testapp.partial",
+        slot="tests.page.main",
+        template="tests/contrib.html#card",
+    )
+    assert c.template == "tests/contrib.html#card"
+
+    monkeypatch.setattr(django, "VERSION", (5, 2, 0, "final", 0))
+    with pytest.raises(ValueError, match="partial addressing requires Django >= 6.0"):
         TemplateContribution(
-            id="testapp.partial",
+            id="testapp.partial_old",
             slot="tests.page.main",
             template="tests/contrib.html#card",
         )

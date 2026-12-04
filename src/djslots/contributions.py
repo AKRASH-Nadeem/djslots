@@ -6,6 +6,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Literal
 
+import django
 from django.http import HttpRequest
 from django.template import Context
 from django.utils.functional import Promise
@@ -69,9 +70,12 @@ class MenuItem:
     icon: str = ""
     group: str | None = None
     weight: int = 100
+    feature: str = ""
     permissions: tuple[str, ...] = ()
     visible: Callable[[VisibilityContext], bool] | None = None
     models: tuple[str, ...] = ()
+    active_url_names: tuple[str, ...] = ()
+    active_prefixes: tuple[str, ...] = ()
     requires: int | None = None
     before: None = None
     after: None = None
@@ -90,6 +94,7 @@ class MenuGroup:
     slug: str
     icon: str = ""
     weight: int = 100
+    feature: str = ""
     permissions: tuple[str, ...] = ()
     visible: Callable[[VisibilityContext], bool] | None = None
     models: tuple[str, ...] = ()
@@ -115,6 +120,7 @@ class Action:
     icon: str = ""
     confirm: str | Promise | None = None
     weight: int = 100
+    feature: str = ""
     permissions: tuple[str, ...] = ()
     visible: Callable[[VisibilityContext], bool] | None = None
     models: tuple[str, ...] = ()
@@ -141,6 +147,7 @@ class TemplateContribution:
     template: str
     context_fn: Callable[[SlotContext], dict[str, Any]] | None = None
     weight: int = 100
+    feature: str = ""
     permissions: tuple[str, ...] = ()
     visible: Callable[[VisibilityContext], bool] | None = None
     models: tuple[str, ...] = ()
@@ -150,10 +157,10 @@ class TemplateContribution:
 
     def __post_init__(self) -> None:
         _validate_base_fields(self.before, self.after)
-        if "#" in self.template:
+        if "#" in self.template and django.VERSION < (6, 0):
             raise ValueError(
                 f"Template string {self.template!r} contains '#': "
-                "partial addressing arrives in V1.1 and requires Django >= 6.0."
+                "partial addressing requires Django >= 6.0."
             )
 
 
@@ -165,6 +172,7 @@ class CallableContribution:
     slot: str
     render: Callable[[SlotContext], SafeString]
     weight: int = 100
+    feature: str = ""
     permissions: tuple[str, ...] = ()
     visible: Callable[[VisibilityContext], bool] | None = None
     models: tuple[str, ...] = ()

@@ -7,6 +7,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 from types import MappingProxyType
+from typing import Any
 
 from djslots.contributions import ALL_KINDS
 
@@ -33,6 +34,7 @@ class SlotSpec:
     since: str = "0.1"
     aliases: tuple[str, ...] = ()
     max_contributions: int | None = None
+    meta: Mapping[str, Any] = field(default_factory=lambda: MappingProxyType({}))
 
     def __post_init__(self) -> None:
         if not SLOT_NAME_RE.match(self.name):
@@ -46,3 +48,5 @@ class SlotSpec:
             object.__setattr__(self, "context", MappingProxyType(dict(self.context)))
         if not isinstance(self.kinds, frozenset):
             object.__setattr__(self, "kinds", frozenset(self.kinds))
+        if not isinstance(self.meta, MappingProxyType):
+            object.__setattr__(self, "meta", MappingProxyType(dict(self.meta)))

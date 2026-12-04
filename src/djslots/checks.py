@@ -7,6 +7,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
+import django
 from django.apps import apps
 from django.conf import settings
 from django.core.checks import CheckMessage, Error, Tags, Warning, register
@@ -115,11 +116,11 @@ def _check_contribution_fields(
 
     # E009 & E003: TemplateContribution checks
     if isinstance(c, TemplateContribution):
-        if "#" in c.template:
+        if "#" in c.template and django.VERSION < (6, 0):
             messages.append(
                 Error(
                     f"Contribution {c.id!r} template {c.template!r} contains '#': "
-                    "partial addressing arrives in V1.1 and requires Django >= 6.0.",
+                    "partial addressing requires Django >= 6.0.",
                     id="djslots.E009",
                     obj=c,
                 )
@@ -135,6 +136,17 @@ def _check_contribution_fields(
                         obj=c,
                     )
                 )
+
+    # W070: feature set without FEATURE_CHECKER
+    if c.feature and conf.FEATURE_CHECKER is None:
+        messages.append(
+            Warning(
+                f"Contribution {c.id!r} declares feature {c.feature!r}, "
+                "but DJSLOTS['FEATURE_CHECKER'] is not configured.",
+                id="djslots.W070",
+                obj=c,
+            )
+        )
 
     # E013: Action.href scheme check
     if isinstance(c, Action) and c.href:
