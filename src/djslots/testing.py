@@ -7,8 +7,7 @@ from contextlib import contextmanager
 from typing import Any
 
 from django.conf import settings
-from django.db import connection
-from django.db import models as django_models
+from django.db import connection, connections
 from django.http import HttpRequest
 from django.template import Context
 from django.test import RequestFactory
@@ -87,18 +86,11 @@ def render_slot(
 
 @contextmanager
 def assert_no_lazy_queries(using: str = "default", max_queries: int = 0) -> Iterator[None]:
-    """Assert at most max_queries execute (uses FETCH_RAISE on Django 6.1+ if available)."""
-    # Feature-detect Django 6.1+ FETCH_RAISE without version tuple comparisons.
-    _has_fetch_raise = hasattr(django_models, "FETCH_RAISE")
-    _ = _has_fetch_raise  # available for model-level fetch_mode checks
-
-    conn = connection
-    _ = using
+    """Assert that a block executes at most max_queries queries."""
+    conn = connections[using]
     executed: list[str] = []
 
-    def _recorder(
-        execute: Any, sql: str, params: Any, many: bool, context: dict[str, Any]
-    ) -> Any:
+    def _recorder(execute: Any, sql: str, params: Any, many: bool, context: dict[str, Any]) -> Any:
         executed.append(sql)
         return execute(sql, params, many, context)
 
@@ -128,9 +120,7 @@ def assert_contribution_contract(
     write_prefixes = ("INSERT", "UPDATE", "DELETE", "CREATE", "ALTER", "DROP", "REPLACE")
     executed: list[str] = []
 
-    def _guard(
-        execute: Any, sql: str, params: Any, many: bool, qctx: dict[str, Any]
-    ) -> Any:
+    def _guard(execute: Any, sql: str, params: Any, many: bool, qctx: dict[str, Any]) -> Any:
         executed.append(sql)
         stripped = sql.lstrip().upper()
         if stripped.startswith(write_prefixes):

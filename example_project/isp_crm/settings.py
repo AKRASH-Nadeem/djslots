@@ -19,7 +19,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "djslots",
     "crm_core",
-    # Independent plugins (add/remove here only — zero host template edits):
+    # Independent plugins (add/remove here without editing host templates):
     "billing",
     "tickets",
     "monitoring",

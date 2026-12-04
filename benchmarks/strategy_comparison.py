@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import django
 from django.conf import settings
-from django.template import Context, Template
+from django.template import Context
 from django.template.loader import get_template, render_to_string
 from django.test import RequestFactory
 
@@ -87,7 +87,6 @@ def main() -> None:
     print(f"Strategy A (render_to_string): {t_a:.3f}s, processor calls={calls_a}")
     print(f"Strategy B (context.push):     {t_b:.3f}s, processor calls={calls_b}")
     print(f"Strategy C (context.new):      output={sample_c!r} (drops request & proc_var!)")
-    _ = Template
 
 
 if __name__ == "__main__":

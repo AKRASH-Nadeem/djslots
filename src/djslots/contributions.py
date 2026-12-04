@@ -42,13 +42,9 @@ def _validate_href(href: str) -> None:
         return
     lowered = href.strip().lower()
     if not (
-        lowered.startswith("/")
-        or lowered.startswith("http://")
-        or lowered.startswith("https://")
+        lowered.startswith("/") or lowered.startswith("http://") or lowered.startswith("https://")
     ):
-        raise ValueError(
-            f"Action.href must start with '/', 'http://', or 'https://'; got {href!r}"
-        )
+        raise ValueError(f"Action.href must start with '/', 'http://', or 'https://'; got {href!r}")
 
 
 def _validate_base_fields(
@@ -180,9 +176,7 @@ class CallableContribution:
         _validate_base_fields(self.before, self.after)
 
 
-Contribution = (
-    MenuItem | MenuGroup | Action | TemplateContribution | CallableContribution
-)
+Contribution = MenuItem | MenuGroup | Action | TemplateContribution | CallableContribution
 
 ALL_KINDS: frozenset[type] = frozenset(
     {MenuItem, MenuGroup, Action, TemplateContribution, CallableContribution}

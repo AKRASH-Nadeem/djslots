@@ -21,15 +21,11 @@ class Snapshot:
     slots: Mapping[str, SlotSpec]
     by_slot: Mapping[str, tuple[Contribution, ...]]
     by_id: Mapping[str, Contribution]
-    canonical_slots: Mapping[str, SlotSpec] = field(
-        default_factory=lambda: MappingProxyType({})
-    )
+    canonical_slots: Mapping[str, SlotSpec] = field(default_factory=lambda: MappingProxyType({}))
     undeclared_contributions: tuple[Contribution, ...] = ()
     duplicate_ids: tuple[Contribution, ...] = ()
     duplicate_slots: tuple[tuple[SlotSpec, SlotSpec], ...] = ()
-    alias_to_canonical: Mapping[str, str] = field(
-        default_factory=lambda: MappingProxyType({})
-    )
+    alias_to_canonical: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
 
 
 EMPTY_SNAPSHOT = Snapshot(
@@ -166,9 +162,7 @@ def set_snapshot(snapshot: Snapshot) -> Snapshot:
 def declare(spec: SlotSpec) -> None:
     """Declare a slot during the discovery phase (slots.py)."""
     if _builder is None or _builder.closed:
-        raise RegistryFrozenError(
-            f"Cannot declare slot {spec.name!r}: djslots registry is frozen."
-        )
+        raise RegistryFrozenError(f"Cannot declare slot {spec.name!r}: djslots registry is frozen.")
     _builder.add_slot(spec)
 
 

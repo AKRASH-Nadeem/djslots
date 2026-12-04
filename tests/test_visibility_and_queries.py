@@ -55,11 +55,8 @@ def test_models_filter_hidden_not_error() -> None:
         ],
     )
     with override_snapshot(snap):
-        # Missing object -> hidden, not an error
         assert render_slot("tests.detail.sidebar") == ""
-        # Wrong model -> hidden
         assert render_slot("tests.detail.sidebar", object=Gadget(title="G")) == ""
-        # Matching model -> visible
         assert "contrib" in render_slot("tests.detail.sidebar", object=Widget(name="W"))
 
 

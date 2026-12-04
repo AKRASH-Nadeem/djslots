@@ -54,13 +54,11 @@ def test_strict_modes(caplog: pytest.LogCaptureFixture) -> None:
 
     contribution_failed.connect(_on_fail)
     try:
-        # 1. STRICT=True -> re-raises
         with override_settings(DEBUG=True, DJSLOTS={"STRICT": True}):
             conf.reload_conf()
             with override_snapshot(snap), pytest.raises(RuntimeError, match="boom!"):
                 render_slot("tests.page.main")
 
-        # 2. STRICT=False, DEBUG=False -> logs, emits signal, renders ""
         with override_settings(DEBUG=False, DJSLOTS={"STRICT": False}):
             conf.reload_conf()
             with override_snapshot(snap), caplog.at_level(logging.ERROR, logger="djslots"):
@@ -68,7 +66,6 @@ def test_strict_modes(caplog: pytest.LogCaptureFixture) -> None:
         assert out == "<span>ok</span>"
         assert "testapp.broken:tests.page.main:RuntimeError" in received
 
-        # 3. STRICT=False, DEBUG=True -> renders error box
         with override_settings(DEBUG=True, DJSLOTS={"STRICT": False}):
             conf.reload_conf()
             with override_snapshot(snap):

@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import warnings
-
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
@@ -108,4 +106,3 @@ def test_alias_resolves_and_warns() -> None:
         messages = check_djslots()
     ids = {m.id for m in messages}
     assert "djslots.W020" in ids
-    _ = warnings  # keep import clean if unused

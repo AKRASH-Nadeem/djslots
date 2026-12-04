@@ -74,7 +74,6 @@ def test_registry_builder_edges() -> None:
 
 def test_visibility_all_branches() -> None:
     req_no_user = RequestFactory().get("/")
-    # Ensure no user attribute
     if hasattr(req_no_user, "user"):
         delattr(req_no_user, "user")
 
@@ -95,11 +94,9 @@ def test_visibility_all_branches() -> None:
     assert is_visible(c_perm, ctx_anon) is False
     assert explain_visibility(c_perm, ctx_anon) == (False, ("PERMISSION_DENIED:testapp.view_widget",))
 
-    # Second call hits perm_memo
     assert is_visible(c_perm, ctx_anon) is False
     assert explain_visibility(c_perm, ctx_anon) == (False, ("PERMISSION_DENIED:testapp.view_widget",))
 
-    # Model mismatch explain
     c_model = TemplateContribution(
         id="testapp.model_req",
         slot="tests.page.main",
@@ -108,7 +105,6 @@ def test_visibility_all_branches() -> None:
     )
     assert explain_visibility(c_model, ctx_anon) == (False, ("MODEL_MISMATCH",))
 
-    # Predicate false & true
     c_pred_false = TemplateContribution(
         id="testapp.pred_false",
         slot="tests.page.main",
@@ -127,7 +123,6 @@ def test_visibility_all_branches() -> None:
     assert is_visible(c_pred_true, ctx_anon) is True
     assert explain_visibility(c_pred_true, ctx_anon) == (True, ())
 
-    # Granted permission path in explain_visibility
     class AllowUser:
         def has_perm(self, perm: str) -> bool:
             return True
@@ -136,7 +131,6 @@ def test_visibility_all_branches() -> None:
     req_ok.user = AllowUser()  # type: ignore[assignment]
     ctx_ok = SlotContext(request=req_ok, kwargs={"object": Widget(name="W")}, template_context=Context({}))
     assert explain_visibility(c_perm, ctx_ok) == (True, ())
-    # Cached hit in explain_visibility
     assert explain_visibility(c_perm, ctx_ok) == (True, ())
 
 
