@@ -44,3 +44,19 @@ contribute(
         weight=100,
     )
 )
+contribute(
+    TemplateContribution(
+        id="billing.subscriber_mrr_card",
+        slot="crm.dashboard.subscriber_cards",
+        template="billing/partials/slots.html#subscriber_mrr_card",
+        weight=25,
+    )
+)
+contribute(
+    TemplateContribution(
+        id="billing.row_pay_btn",
+        slot="crm.customer.list.inline_actions",
+        template="billing/partials/slots.html#row_pay_btn",
+        weight=10,
+    )
+)

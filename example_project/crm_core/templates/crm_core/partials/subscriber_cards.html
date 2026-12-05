@@ -1,0 +1,20 @@
+{% partialdef card_total %}
+<div class="card" style="background:#f5f3ff;border-color:#ddd6fe;">
+  <h3 style="margin-top:0;color:#5b21b6;">Total Subscribers</h3>
+  <p style="font-size:1.75rem;margin:0;font-weight:700;color:#4c1d95;">{{ slot_ctx.template_context.customer_count }}</p>
+</div>
+{% endpartialdef %}
+
+{% partialdef card_active %}
+<div class="card" style="background:#f0fdf4;border-color:#bbf7d0;">
+  <h3 style="margin-top:0;color:#166534;">Active Fiber</h3>
+  <p style="font-size:1.75rem;margin:0;font-weight:700;color:#14532d;">2</p>
+</div>
+{% endpartialdef %}
+
+{% partialdef card_past_due %}
+<div class="card" style="background:#fef2f2;border-color:#fecaca;">
+  <h3 style="margin-top:0;color:#991b1b;">Past Due</h3>
+  <p style="font-size:1.75rem;margin:0;font-weight:700;color:#7f1d1d;">1</p>
+</div>
+{% endpartialdef %}

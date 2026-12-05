@@ -51,3 +51,19 @@ contribute(
         weight=200,
     )
 )
+contribute(
+    TemplateContribution(
+        id="tickets.dropdown_new_ticket",
+        slot="crm.customer.detail.dropdown_actions",
+        template="tickets/partials/slots.html#dropdown_new_ticket",
+        weight=10,
+    )
+)
+contribute(
+    TemplateContribution(
+        id="tickets.row_ticket_btn",
+        slot="crm.customer.list.inline_actions",
+        template="tickets/partials/slots.html#row_ticket_btn",
+        weight=20,
+    )
+)

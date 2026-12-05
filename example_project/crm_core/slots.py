@@ -70,3 +70,42 @@ declare(
         since="0.1",
     )
 )
+declare(
+    SlotSpec(
+        name="crm.dashboard.subscriber_cards",
+        description="Subscriber overview KPI cards (hybrid core + extension contributions).",
+        kinds=frozenset({TemplateContribution}),
+        stability=Stability.STABLE,
+        since="0.1",
+    )
+)
+declare(
+    SlotSpec(
+        name="crm.customer.header.badges",
+        description="Status badges next to the customer name in the detail header.",
+        kinds=frozenset({TemplateContribution}),
+        context={"object": object},
+        stability=Stability.STABLE,
+        since="0.1",
+    )
+)
+declare(
+    SlotSpec(
+        name="crm.customer.detail.dropdown_actions",
+        description="Dropdown menu items inside the customer 'More' menu.",
+        kinds=frozenset({TemplateContribution}),
+        context={"object": object},
+        stability=Stability.STABLE,
+        since="0.1",
+    )
+)
+declare(
+    SlotSpec(
+        name="crm.customer.list.inline_actions",
+        description="Compact inline icon action buttons in the customer table row.",
+        kinds=frozenset({TemplateContribution}),
+        context={"object": object},
+        stability=Stability.STABLE,
+        since="0.1",
+    )
+)

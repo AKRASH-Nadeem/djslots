@@ -1,0 +1,10 @@
+{% partialdef subscriber_mrr_card %}
+<div class="card" style="background:#eff6ff;border-color:#bfdbfe;">
+  <h3 style="margin-top:0;color:#1e40af;">Monthly Recurring</h3>
+  <p style="font-size:1.75rem;margin:0;font-weight:700;color:#1e3a8a;">$4,250</p>
+</div>
+{% endpartialdef %}
+
+{% partialdef row_pay_btn %}
+<a href="{% url 'billing:invoices' %}" title="Add Balance" style="display:inline-flex;align-items:center;padding:3px 6px;border-radius:4px;background:#e0f2fe;color:#0369a1;text-decoration:none;font-size:11px;font-weight:600;">$ Pay</a>
+{% endpartialdef %}

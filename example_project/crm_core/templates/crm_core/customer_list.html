@@ -6,24 +6,27 @@
 <table>
   <thead>
     <tr>
+      <th style="width:180px;">Actions</th>
       <th>Name</th>
       <th>Plan</th>
       <th>Status</th>
-      <th>Actions</th>
     </tr>
   </thead>
   <tbody>
     {% for customer in customers %}
     <tr>
+      <td>
+        <div style="display:flex;align-items:center;gap:4px;">
+          <a href="{% url 'crm_core:customer_detail' customer.pk %}" style="padding:3px 6px;border-radius:4px;background:#f1f5f9;color:#0f172a;text-decoration:none;font-size:11px;font-weight:600;">Edit</a>
+          {% slot "crm.customer.list.inline_actions" object=customer %}
+          {% for act in row_actions %}
+            <a href="{{ act.url }}" style="font-size:11px;color:#0284c7;">{{ act.label }}</a>
+          {% endfor %}
+        </div>
+      </td>
       <td><a href="{% url 'crm_core:customer_detail' customer.pk %}">{{ customer.name }}</a></td>
       <td>{{ customer.plan }}</td>
       <td>{{ customer.status }}</td>
-      <td>
-        <a href="{% url 'crm_core:customer_detail' customer.pk %}">View</a>
-        {% for act in row_actions %}
-          &middot; <a href="{{ act.url }}">{{ act.label }}</a>
-        {% endfor %}
-      </td>
     </tr>
     {% endfor %}
   </tbody>

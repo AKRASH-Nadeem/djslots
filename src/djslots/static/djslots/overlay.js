@@ -1,5 +1,6 @@
 /* djslots DEBUG overlay: production-grade viewport overlay with capture-phase scroll sync,
- * rAF coalescing, in-place transform updates, ancestor overflow clipping, and layout observers.
+ * rAF coalescing, element-union bounds, hidden-ancestor suppression, non-occluding labels,
+ * and ancestor overflow clipping.
  */
 (function () {
   "use strict";
@@ -54,27 +55,94 @@
     return slots;
   }
 
-  function computeRect(startNode, endNode) {
-    var range = document.createRange();
-    range.setStartAfter(startNode);
-    range.setEndBefore(endNode);
-    var rect = range.getBoundingClientRect();
-    if (rect.width === 0 && rect.height === 0 && startNode.parentElement) {
-      var parentRect = startNode.parentElement.getBoundingClientRect();
+  function isElementVisible(el) {
+    if (!el || !el.isConnected) return false;
+    return el.getClientRects().length > 0;
+  }
+
+  function findPreviousVisibleSibling(node) {
+    var prev = node.previousSibling;
+    while (prev) {
+      if (prev.nodeType === 1 && isElementVisible(prev)) {
+        return prev;
+      }
+      prev = prev.previousSibling;
+    }
+    return null;
+  }
+
+  function computeSlotGeometry(startNode, endNode, slotName) {
+    var parent = startNode.parentElement;
+    if (!isElementVisible(parent)) {
+      return null;
+    }
+
+    // Collect visible Element children between startNode and endNode
+    var minLeft = Infinity;
+    var minTop = Infinity;
+    var maxRight = -Infinity;
+    var maxBottom = -Infinity;
+    var hasVisibleChild = false;
+
+    var cur = startNode.nextSibling;
+    while (cur && cur !== endNode) {
+      if (cur.nodeType === 1 && isElementVisible(cur)) {
+        var cr = cur.getBoundingClientRect();
+        if (cr.width > 0 || cr.height > 0) {
+          if (cr.left < minLeft) minLeft = cr.left;
+          if (cr.top < minTop) minTop = cr.top;
+          if (cr.right > maxRight) maxRight = cr.right;
+          if (cr.bottom > maxBottom) maxBottom = cr.bottom;
+          hasVisibleChild = true;
+        }
+      }
+      cur = cur.nextSibling;
+    }
+
+    if (hasVisibleChild) {
       return {
-        top: parentRect.top,
-        left: parentRect.left,
-        width: Math.max(parentRect.width, 140),
-        height: 22,
-        empty: true,
+        top: minTop,
+        left: minLeft,
+        width: Math.max(0, maxRight - minLeft),
+        height: Math.max(0, maxBottom - minTop),
+        empty: false,
+        pillOnly: false,
       };
     }
+
+    // Empty slot: check if parent explicitly opts into section-level highlighting
+    var sectionAttr = parent.getAttribute("data-djslots-section");
+    if (sectionAttr !== null && (sectionAttr === "" || sectionAttr === slotName)) {
+      var sr = parent.getBoundingClientRect();
+      return {
+        top: sr.top,
+        left: sr.left,
+        width: sr.width,
+        height: sr.height,
+        empty: true,
+        pillOnly: false,
+      };
+    }
+
+    // Empty slot alongside siblings: anchor a compact insertion pill at the exact slot point
+    var prevEl = findPreviousVisibleSibling(startNode);
+    var parentRect = parent.getBoundingClientRect();
+    var anchorLeft = parentRect.left;
+    var anchorTop = parentRect.top;
+
+    if (prevEl) {
+      var pr = prevEl.getBoundingClientRect();
+      anchorLeft = pr.right + 6;
+      anchorTop = pr.top + Math.max(0, (pr.height - 18) / 2);
+    }
+
     return {
-      top: rect.top,
-      left: rect.left,
-      width: rect.width,
-      height: rect.height,
-      empty: false,
+      top: anchorTop,
+      left: anchorLeft,
+      width: 0,
+      height: 18,
+      empty: true,
+      pillOnly: true,
     };
   }
 
@@ -129,20 +197,33 @@
     var slots = collectSlots();
     for (var i = 0; i < slots.length; i++) {
       var s = slots[i];
+      var slotName = s.attrs.name || "";
+      var counts = "(" + (s.attrs.visible || "0") + "/" + (s.attrs.registered || "0") + ")";
+      var fullLabel = slotName + " " + counts;
+
       var box = document.createElement("div");
       box.style.cssText =
         "position:fixed;top:0;left:0;pointer-events:none;box-sizing:border-box;will-change:transform;";
 
       var label = document.createElement("div");
-      label.textContent =
-        s.attrs.name + " (" + (s.attrs.visible || "0") + "/" + (s.attrs.registered || "0") + ")";
+      label.textContent = fullLabel;
+      label.title = fullLabel;
       label.style.cssText =
-        "position:absolute;top:-1px;left:-1px;color:#fff;" +
-        "font-size:10px;line-height:14px;padding:1px 5px;white-space:nowrap;border-radius:2px;";
+        "position:absolute;left:-1px;color:#fff;font-size:10px;line-height:14px;" +
+        "padding:1px 5px;white-space:nowrap;border-radius:2px;overflow:hidden;" +
+        "text-overflow:ellipsis;box-shadow:0 1px 2px rgba(0,0,0,0.18);";
 
       box.appendChild(label);
       root.appendChild(box);
-      entries.push({ start: s.start, end: s.end, box: box, label: label });
+      entries.push({
+        start: s.start,
+        end: s.end,
+        slotName: slotName,
+        counts: counts,
+        fullLabel: fullLabel,
+        box: box,
+        label: label,
+      });
     }
 
     updatePositions();
@@ -157,14 +238,15 @@
         continue;
       }
 
-      var r = computeRect(item.start, item.end);
-      if (r.width <= 0 && r.height <= 0) {
+      var r = computeSlotGeometry(item.start, item.end, item.slotName);
+      if (!r) {
         item.box.style.display = "none";
         continue;
       }
 
       var clip = getAncestorClipRect(item.start);
-      var boxRight = r.left + r.width;
+      var effWidth = r.pillOnly ? 1 : r.width;
+      var boxRight = r.left + effWidth;
       var boxBottom = r.top + r.height;
 
       // Hide completely if scrolled outside ancestor container or viewport
@@ -179,23 +261,43 @@
       }
 
       var color = r.empty ? "#6366f1" : "#0ea5e9";
-      var bg = r.empty ? "rgba(99,102,241,0.08)" : "rgba(14,165,233,0.05)";
+      item.box.style.display = "block";
+      item.label.style.background = color;
 
+      if (r.pillOnly) {
+        // Compact insertion-point badge that never covers sibling UI
+        var maxPillW = Math.max(48, Math.min(96, clip.right - r.left - 4));
+        item.box.style.border = "none";
+        item.box.style.background = "transparent";
+        item.box.style.width = "1px";
+        item.box.style.height = "18px";
+        item.box.style.clipPath = "none";
+        item.box.style.transform = "translate3d(" + r.left + "px," + r.top + "px,0)";
+
+        item.label.textContent = "+ " + item.fullLabel;
+        item.label.style.top = "0";
+        item.label.style.bottom = "auto";
+        item.label.style.maxWidth = maxPillW + "px";
+        item.label.style.border = "1px dashed rgba(255,255,255,0.7)";
+        continue;
+      }
+
+      var bg = r.empty ? "rgba(99,102,241,0.08)" : "rgba(14,165,233,0.05)";
       var clipTop = Math.max(0, clip.top - r.top);
       var clipRight = Math.max(0, boxRight - clip.right);
       var clipBottom = Math.max(0, boxBottom - clip.bottom);
       var clipLeft = Math.max(0, clip.left - r.left);
 
-      item.box.style.display = "block";
       item.box.style.border = "1.5px dashed " + color;
       item.box.style.background = bg;
       item.box.style.width = r.width + "px";
       item.box.style.height = r.height + "px";
       item.box.style.transform = "translate3d(" + r.left + "px," + r.top + "px,0)";
+      var topInset = clipTop > 0 ? clipTop : -24;
       item.box.style.clipPath =
         clipTop > 0 || clipRight > 0 || clipBottom > 0 || clipLeft > 0
           ? "inset(" +
-            clipTop +
+            topInset +
             "px " +
             clipRight +
             "px " +
@@ -204,7 +306,18 @@
             clipLeft +
             "px)"
           : "none";
-      item.label.style.background = color;
+
+      // Place label ABOVE the box so it never covers buttons/content inside the slot
+      item.label.textContent = item.fullLabel;
+      item.label.style.border = "none";
+      item.label.style.maxWidth = Math.max(r.width, 120) + "px";
+      if (r.top - 18 >= clip.top) {
+        item.label.style.bottom = "calc(100% + 2px)";
+        item.label.style.top = "auto";
+      } else {
+        item.label.style.top = "calc(100% + 2px)";
+        item.label.style.bottom = "auto";
+      }
     }
   }
 
@@ -226,7 +339,6 @@
   function init() {
     rebuildBoxes();
 
-    // Capture-phase scroll catches ALL nested scroll containers (<main>, tables, modals)
     document.addEventListener("scroll", schedulePositionUpdate, { capture: true, passive: true });
     document.addEventListener("scrollend", schedulePositionUpdate, { capture: true, passive: true });
     window.addEventListener("resize", schedulePositionUpdate, { passive: true });
