@@ -136,8 +136,15 @@
 
     if (prevEl) {
       var pr = prevEl.getBoundingClientRect();
-      anchorLeft = pr.right + 6;
-      anchorTop = pr.top + Math.max(0, (pr.height - 18) / 2);
+      var availRight = Math.min(parentRect.right, window.innerWidth - 8);
+      if (pr.right + 60 <= availRight) {
+        anchorLeft = pr.right + 6;
+        anchorTop = pr.top + Math.max(0, (pr.height - 18) / 2);
+      } else {
+        // Block-level / full-width sibling: anchor below at parent left instead of overflowing right
+        anchorLeft = Math.max(8, parentRect.left);
+        anchorTop = pr.bottom + 4;
+      }
     }
 
     return {
