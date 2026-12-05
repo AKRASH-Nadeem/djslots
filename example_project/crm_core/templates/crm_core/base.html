@@ -6,15 +6,15 @@
   <title>{{ page_title|default:"ISP CRM" }}</title>
   <style>
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; display: flex; min-height: 100vh; background: #f8fafc; color: #0f172a; }
-    aside { width: 240px; background: #0f172a; color: #e2e8f0; padding: 1.25rem; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; display: flex; height: 100vh; overflow: hidden; background: #f8fafc; color: #0f172a; }
+    aside { width: 240px; flex-shrink: 0; background: #0f172a; color: #e2e8f0; padding: 1.25rem; overflow-y: auto; }
     aside h2 { margin: 0 0 1rem; font-size: 1.1rem; color: #38bdf8; }
     nav ul { list-style: none; padding: 0; margin: 0; }
     nav li { margin-bottom: 0.35rem; }
     nav a { color: #cbd5e1; text-decoration: none; display: block; padding: 0.4rem 0.6rem; border-radius: 6px; }
     nav a.active, nav a:hover { background: #1e293b; color: #fff; }
     .nav-group { margin-top: 0.75rem; font-size: 0.75rem; text-transform: uppercase; color: #94a3b8; padding: 0.25rem 0.6rem; }
-    main { flex: 1; padding: 1.5rem 2rem; }
+    main { flex: 1; padding: 1.5rem 2rem; overflow-y: auto; height: 100vh; }
     header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; border-bottom: 1px solid #e2e8f0; padding-bottom: 0.75rem; }
     .btn { display: inline-block; padding: 0.4rem 0.8rem; border-radius: 6px; background: #0284c7; color: #fff; text-decoration: none; border: 0; cursor: pointer; font-size: 0.875rem; }
     .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 1rem 1.25rem; margin-bottom: 1rem; }

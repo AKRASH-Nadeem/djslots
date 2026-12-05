@@ -2,11 +2,40 @@
 {% load djslots %}
 
 {% block content %}
+<div class="card">
+  <h2 style="margin-top:0;">Operations Overview</h2>
+  <p style="color:#475569;">Scroll down to verify that the <code>djslots</code> overlay tracks slot boundaries inside the scrollable <code>&lt;main&gt;</code> container.</p>
+</div>
+
 <div class="grid">
   <div class="card">
     <h3>Active Customers</h3>
     <p style="font-size:2rem;margin:0;font-weight:700;">{{ customer_count }}</p>
   </div>
   {% slot "crm.dashboard.widgets" %}
+</div>
+
+<div class="card" style="margin-top:1.5rem;">
+  <h3 style="margin-top:0;">Recent Network &amp; Billing Events</h3>
+  <table>
+    <thead>
+      <tr>
+        <th>Event ID</th>
+        <th>Subsystem</th>
+        <th>Summary</th>
+        <th>Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for i in "12345678901234567890" %}
+      <tr>
+        <td>EVT-10{{ forloop.counter }}</td>
+        <td>RADIUS / Billing</td>
+        <td>Automated session accounting &amp; invoice check #{{ forloop.counter }}</td>
+        <td>OK</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
 </div>
 {% endblock %}
