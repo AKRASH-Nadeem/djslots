@@ -240,6 +240,30 @@ def check_djslots(app_configs: Sequence[Any] | None = None, **kwargs: Any) -> li
     for c in snap.by_id.values():
         messages.extend(_check_contribution_fields(c, installed_labels, snap))
 
+    # Per-slot placeholder checks (E003 / E009)
+    for spec in snap.canonical_slots.values():
+        if isinstance(spec.placeholder, str) and spec.placeholder:
+            if "#" in spec.placeholder and django.VERSION < (6, 0):
+                messages.append(
+                    Error(
+                        f"Slot {spec.name!r} placeholder {spec.placeholder!r} contains '#': "
+                        "partial addressing requires Django >= 6.0.",
+                        id="djslots.E009",
+                        obj=spec,
+                    )
+                )
+            else:
+                try:
+                    get_template(spec.placeholder)
+                except TemplateDoesNotExist:
+                    messages.append(
+                        Error(
+                            f"Slot {spec.name!r} placeholder {spec.placeholder!r} not found.",
+                            id="djslots.E003",
+                            obj=spec,
+                        )
+                    )
+
     # W040: max_contributions exceeded
     for slot_name, spec in snap.canonical_slots.items():
         if spec.max_contributions is not None:

@@ -148,14 +148,50 @@ def _render_with_boundary(
         return "", error_label
 
 
-def render_slot_prod(context: Context, name: str, **kwargs: Any) -> str:
-    """Production hot-path slot renderer: zero overlay, zero debug overhead."""
-    contributions = registry._snapshot.by_slot.get(name)
-    if not contributions:
+def _render_placeholder(
+    placeholder: str | Callable[..., SafeString],
+    ctx: SlotContext,
+    template_context: Context,
+    slot_name: str,
+) -> str:
+    try:
+        if callable(placeholder):
+            result = placeholder(ctx)
+            if not isinstance(result, SafeString):
+                if conf.DEBUG:
+                    raise TypeError(
+                        f"Placeholder for slot {slot_name!r} must return SafeString, "
+                        f"got {type(result).__name__}."
+                    )
+                return str(conditional_escape(result))
+            return str(result)
+        tpl = get_template(placeholder).template  # type: ignore[attr-defined]
+        with template_context.push({"slot_ctx": ctx}):
+            return str(tpl.render(template_context))
+    except Exception:
+        if conf.STRICT:
+            raise
+        logger.exception("Placeholder failed for slot %s", slot_name)
         return ""
 
+
+def _is_overlay_active(request: Any) -> bool:
+    get_params = getattr(request, "GET", None)
+    slots_param = get_params.get("slots") if get_params is not None else None
+    cookies = getattr(request, "COOKIES", {})
+    cookie_val = cookies.get("djslots_overlay")
+    if slots_param == "0":
+        return False
+    return slots_param == "1" or cookie_val == "1"
+
+
+def render_slot_prod(context: Context, name: str, **kwargs: Any) -> str:
+    """Production hot-path slot renderer: zero overlay, zero debug overhead."""
+    placeholder_kw = kwargs.pop("placeholder", None)
+    contributions = registry._snapshot.by_slot.get(name, ())
     request = context["request"]
     ctx = SlotContext(request=request, kwargs=kwargs, template_context=context)
+
     out: list[str] = []
     for c in contributions:
         if not isinstance(c, (TemplateContribution, CallableContribution)):
@@ -165,6 +201,14 @@ def render_slot_prod(context: Context, name: str, **kwargs: Any) -> str:
         html, _ = _render_with_boundary(c, ctx, context, name)
         if html:
             out.append(html)
+
+    if not out:
+        spec = registry._snapshot.slots.get(name)
+        if spec is not None and spec.placeholder_in_prod:
+            placeholder = placeholder_kw or spec.placeholder
+            if placeholder:
+                return mark_safe(_render_placeholder(placeholder, ctx, context, name))
+        return ""
     return mark_safe("".join(out))
 
 
@@ -179,15 +223,7 @@ def _maybe_overlay_script(request: Any) -> str:
     if state.overlay_script_injected:
         return ""
 
-    get_params = getattr(request, "GET", None)
-    slots_param = get_params.get("slots") if get_params is not None else None
-    cookies = getattr(request, "COOKIES", {})
-    cookie_val = cookies.get("djslots_overlay")
-
-    if slots_param == "0":
-        if cookie_val != "1":
-            return ""
-    elif slots_param != "1" and cookie_val != "1":
+    if not _is_overlay_active(request):
         return ""
 
     state.overlay_script_injected = True
@@ -203,6 +239,8 @@ def render_slot_debug(context: Context, name: str, **kwargs: Any) -> str:
     request = context.get("request")
     if request is None:
         return render_slot_prod(context, name, **kwargs)
+
+    placeholder_kw = kwargs.pop("placeholder", None)
 
     state = get_request_state(request)
     count = state.render_counts.get(name, 0) + 1
@@ -236,6 +274,7 @@ def render_slot_debug(context: Context, name: str, **kwargs: Any) -> str:
     ctx = SlotContext(request=request, kwargs=kwargs, template_context=context)
 
     rendered_parts: list[str] = []
+    visible_ids: list[str] = []
     visible_count = 0
 
     for c in renderable:
@@ -253,6 +292,7 @@ def render_slot_debug(context: Context, name: str, **kwargs: Any) -> str:
             continue
 
         visible_count += 1
+        visible_ids.append(c.id)
         counter = _QueryCounter()
         t0 = time.perf_counter()
         with connection.execute_wrapper(counter):
@@ -277,9 +317,19 @@ def render_slot_debug(context: Context, name: str, **kwargs: Any) -> str:
             "<!--djslots:/c-->"
         )
 
+    is_empty = visible_count == 0
+    if is_empty:
+        placeholder = placeholder_kw or (spec.placeholder if spec is not None else "")
+        if placeholder and (_is_overlay_active(request) or (spec and spec.placeholder_in_prod)):
+            ph_html = _render_placeholder(placeholder, ctx, context, name)
+            if ph_html:
+                rendered_parts.append(f'<!--djslots:c placeholder="1"-->{ph_html}<!--djslots:/c-->')
+
     script_tag = _maybe_overlay_script(request)
+    ids_attr = ",".join(visible_ids)
     start_comment = (
-        f'<!--djslots:start name="{name}" visible={visible_count} registered={len(renderable)}-->'
+        f'<!--djslots:start name="{name}" visible={visible_count} '
+        f'registered={len(renderable)} empty={1 if is_empty else 0} ids="{ids_attr}"-->'
     )
     end_comment = "<!--djslots:end-->"
     return mark_safe(f"{script_tag}{start_comment}{''.join(rendered_parts)}{end_comment}")

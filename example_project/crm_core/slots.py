@@ -85,6 +85,7 @@ declare(
         description="Status badges next to the customer name in the detail header.",
         kinds=frozenset({TemplateContribution}),
         context={"object": object},
+        placeholder="crm_core/partials/badge_placeholder.html",
         stability=Stability.STABLE,
         since="0.1",
     )

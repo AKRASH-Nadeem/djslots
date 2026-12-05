@@ -20,10 +20,14 @@
   if (!active) return;
 
   var OVERLAY_ID = "djslots-overlay-root";
+  var POPOVER_ID = "djslots-popover";
   var CLIP_OVERFLOW_RE = /(auto|scroll|hidden|clip)/;
 
   var rootEl = null;
+  var popoverEl = null;
   var entries = [];
+  var activePopoverItem = null;
+  var copyResetTimer = 0;
   var positionRaf = 0;
   var discoveryRaf = 0;
 
@@ -188,17 +192,129 @@
     return rootEl;
   }
 
+  function ensurePopover(root) {
+    if (popoverEl && popoverEl.parentNode === root) {
+      return popoverEl;
+    }
+    popoverEl = document.createElement("div");
+    popoverEl.id = POPOVER_ID;
+    popoverEl.setAttribute("role", "tooltip");
+    popoverEl.style.cssText =
+      "position:fixed;top:0;left:0;display:none;pointer-events:none;z-index:2147483647;" +
+      "background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:6px;" +
+      "padding:8px 10px;font-size:11px;line-height:1.45;max-width:340px;" +
+      "box-shadow:0 10px 25px rgba(0,0,0,0.28);word-break:break-word;" +
+      "font-family:ui-monospace,SFMono-Regular,Menlo,monospace;";
+    root.appendChild(popoverEl);
+    return popoverEl;
+  }
+
+  function hidePopover() {
+    activePopoverItem = null;
+    if (copyResetTimer) {
+      window.clearTimeout(copyResetTimer);
+      copyResetTimer = 0;
+    }
+    if (popoverEl) {
+      popoverEl.style.display = "none";
+    }
+  }
+
+  function renderPopoverContent(pop, item, copied) {
+    pop.textContent = "";
+
+    var titleEl = document.createElement("div");
+    titleEl.style.cssText = "font-weight:700;color:#ffffff;";
+    titleEl.textContent = item.slotName;
+    pop.appendChild(titleEl);
+
+    var statusEl = document.createElement("div");
+    statusEl.style.cssText = "color:#94a3b8;margin-top:3px;";
+    if (item.isEmpty) {
+      var kind = item.hasRenderedContent ? "Empty (Placeholder)" : "Empty";
+      statusEl.textContent = "0/" + item.registeredCount + " contributions · " + kind;
+    } else {
+      statusEl.textContent = item.visibleCount + "/" + item.registeredCount + " contributions";
+    }
+    pop.appendChild(statusEl);
+
+    if (item.idsList.length > 0) {
+      var idsEl = document.createElement("div");
+      idsEl.style.cssText = "color:#38bdf8;margin-top:2px;";
+      idsEl.textContent = "IDs: " + item.idsList.join(", ");
+      pop.appendChild(idsEl);
+    }
+
+    var hintEl = document.createElement("div");
+    hintEl.style.cssText =
+      "margin-top:4px;font-size:10px;color:" + (copied ? "#4ade80" : "#cbd5e1") + ";";
+    hintEl.textContent = copied ? "Copied!" : "Click label to copy slot name";
+    pop.appendChild(hintEl);
+  }
+
+  function showPopover(item, copied) {
+    if (!rootEl) return;
+    var pop = ensurePopover(rootEl);
+    activePopoverItem = item;
+    renderPopoverContent(pop, item, !!copied);
+
+    pop.style.maxWidth = Math.max(160, Math.min(340, window.innerWidth - 16)) + "px";
+    pop.style.visibility = "hidden";
+    pop.style.display = "block";
+
+    var lr = item.label.getBoundingClientRect();
+    var popW = pop.offsetWidth || 200;
+    var popH = pop.offsetHeight || 60;
+    var margin = 8;
+
+    var left = Math.max(margin, Math.min(lr.left, window.innerWidth - popW - margin));
+    var top = lr.bottom + 6;
+    if (top + popH > window.innerHeight - margin) {
+      top = lr.top - popH - 6;
+    }
+    top = Math.max(margin, Math.min(top, window.innerHeight - popH - margin));
+
+    pop.style.left = left + "px";
+    pop.style.top = top + "px";
+    pop.style.visibility = "visible";
+  }
+
+  function copySlotName(item) {
+    var done = function () {
+      if (activePopoverItem === item) {
+        showPopover(item, true);
+        if (copyResetTimer) window.clearTimeout(copyResetTimer);
+        copyResetTimer = window.setTimeout(function () {
+          if (activePopoverItem === item) {
+            showPopover(item, false);
+          }
+        }, 1200);
+      }
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(item.slotName).then(done, done);
+    } else {
+      done();
+    }
+  }
+
   function rebuildBoxes() {
     if (!document.body) return;
+    hidePopover();
     var root = ensureRoot();
     root.textContent = "";
+    popoverEl = null;
     entries = [];
 
     var slots = collectSlots();
     for (var i = 0; i < slots.length; i++) {
       var s = slots[i];
       var slotName = s.attrs.name || "";
-      var counts = "(" + (s.attrs.visible || "0") + "/" + (s.attrs.registered || "0") + ")";
+      var visibleCount = s.attrs.visible || "0";
+      var registeredCount = s.attrs.registered || "0";
+      var isEmpty = s.attrs.empty === "1";
+      var idsList = s.attrs.ids ? s.attrs.ids.split(",").filter(Boolean) : [];
+      var counts = "(" + visibleCount + "/" + registeredCount + ")";
       var fullLabel = slotName + " " + counts;
 
       var box = document.createElement("div");
@@ -208,24 +324,54 @@
       var label = document.createElement("div");
       label.textContent = fullLabel;
       label.title = fullLabel;
+      label.tabIndex = 0;
       label.style.cssText =
         "position:absolute;left:-1px;color:#fff;font-size:10px;line-height:14px;" +
         "padding:1px 5px;white-space:nowrap;border-radius:2px;overflow:hidden;" +
-        "text-overflow:ellipsis;box-shadow:0 1px 2px rgba(0,0,0,0.18);";
+        "text-overflow:ellipsis;box-shadow:0 1px 2px rgba(0,0,0,0.18);" +
+        "pointer-events:auto;cursor:help;";
 
-      box.appendChild(label);
-      root.appendChild(box);
-      entries.push({
+      var entry = {
         start: s.start,
         end: s.end,
         slotName: slotName,
+        visibleCount: visibleCount,
+        registeredCount: registeredCount,
+        isEmpty: isEmpty,
+        idsList: idsList,
+        hasRenderedContent: false,
         counts: counts,
         fullLabel: fullLabel,
         box: box,
         label: label,
-      });
+      };
+
+      (function (item) {
+        item.label.addEventListener("mouseenter", function () {
+          showPopover(item, false);
+        });
+        item.label.addEventListener("focus", function () {
+          showPopover(item, false);
+        });
+        item.label.addEventListener("mouseleave", function () {
+          hidePopover();
+        });
+        item.label.addEventListener("blur", function () {
+          hidePopover();
+        });
+        item.label.addEventListener("click", function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          copySlotName(item);
+        });
+      })(entry);
+
+      box.appendChild(label);
+      root.appendChild(box);
+      entries.push(entry);
     }
 
+    ensurePopover(root);
     updatePositions();
   }
 
@@ -260,7 +406,9 @@
         continue;
       }
 
-      var color = r.empty ? "#6366f1" : "#0ea5e9";
+      var isSlotEmpty = r.empty || item.isEmpty;
+      item.hasRenderedContent = !r.empty;
+      var color = isSlotEmpty ? "#6366f1" : "#0ea5e9";
       item.box.style.display = "block";
       item.label.style.background = color;
 
@@ -282,7 +430,7 @@
         continue;
       }
 
-      var bg = r.empty ? "rgba(99,102,241,0.08)" : "rgba(14,165,233,0.05)";
+      var bg = isSlotEmpty ? "rgba(99,102,241,0.08)" : "rgba(14,165,233,0.05)";
       var clipTop = Math.max(0, clip.top - r.top);
       var clipRight = Math.max(0, boxRight - clip.right);
       var clipBottom = Math.max(0, boxBottom - clip.bottom);
@@ -322,6 +470,9 @@
   }
 
   function schedulePositionUpdate() {
+    if (activePopoverItem) {
+      hidePopover();
+    }
     if (!positionRaf) {
       positionRaf = window.requestAnimationFrame(updatePositions);
     }

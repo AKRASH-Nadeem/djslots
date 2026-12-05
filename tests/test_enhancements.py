@@ -563,3 +563,162 @@ def test_htmx_and_csp_nonce_overlay_script_injection() -> None:
             assert "overlay.js" not in html_off
 
     conf.reload_conf()
+
+
+def test_slot_placeholder_callable_and_template_and_prod_modes() -> None:
+    from django.template import Template
+    from django.utils.safestring import SafeString, mark_safe
+
+    def make_placeholder(ctx) -> SafeString:
+        return mark_safe('<span class="ghost-badge">Ghost</span>')
+
+    spec = SlotSpec(
+        name="tests.enh.ph",
+        description="Placeholder test",
+        placeholder=make_placeholder,
+    )
+    snap = build_snapshot(slots=[spec], contributions=[])
+
+    with override_settings(DEBUG=True, DJSLOTS={"DEBUG_OVERLAY": True}):
+        conf.reload_conf()
+        with override_snapshot(snap):
+            # Overlay OFF -> no placeholder rendered, empty=1
+            req_off = RequestFactory().get("/")
+            html_off = render_slot_debug(Context({"request": req_off}), "tests.enh.ph")
+            assert "ghost-badge" not in html_off
+            assert 'empty=1 ids=""' in html_off
+
+            # Overlay ON via ?slots=1 -> placeholder rendered, empty=1
+            req_on = RequestFactory().get("/?slots=1")
+            html_on = render_slot_debug(Context({"request": req_on}), "tests.enh.ph")
+            assert '<span class="ghost-badge">Ghost</span>' in html_on
+            assert 'empty=1 ids=""' in html_on
+
+            # Overlay ON via cookie -> placeholder rendered
+            req_cookie = RequestFactory().get("/")
+            req_cookie.COOKIES["djslots_overlay"] = "1"
+            html_cookie = render_slot_debug(Context({"request": req_cookie}), "tests.enh.ph")
+            assert '<span class="ghost-badge">Ghost</span>' in html_cookie
+
+            # ?slots=0 overrides cookie -> placeholder NOT rendered
+            req_disable = RequestFactory().get("/?slots=0")
+            req_disable.COOKIES["djslots_overlay"] = "1"
+            html_disable = render_slot_debug(Context({"request": req_disable}), "tests.enh.ph")
+            assert "ghost-badge" not in html_disable
+
+    # With a visible contribution -> placeholder NOT rendered, empty=0 and ids populated
+    snap_with_contrib = build_snapshot(
+        slots=[spec],
+        contributions=[
+            CallableContribution(
+                id="tests.enh.c1",
+                slot="tests.enh.ph",
+                render=lambda ctx: mark_safe('<span class="real-badge">Real</span>'),
+            )
+        ],
+    )
+    with override_settings(DEBUG=True, DJSLOTS={"DEBUG_OVERLAY": True}):
+        conf.reload_conf()
+        with override_snapshot(snap_with_contrib):
+            req_on = RequestFactory().get("/?slots=1")
+            html_full = render_slot_debug(Context({"request": req_on}), "tests.enh.ph")
+            assert "real-badge" in html_full
+            assert "ghost-badge" not in html_full
+            assert 'empty=0 ids="tests.enh.c1"' in html_full
+
+    # Prod mode: placeholder_in_prod=False omits placeholder; placeholder_in_prod=True renders it
+    with override_settings(DEBUG=False, DJSLOTS={"DEBUG_OVERLAY": False}):
+        conf.reload_conf()
+        with override_snapshot(snap):
+            req_on = RequestFactory().get("/?slots=1")
+            assert render_slot_prod(Context({"request": req_on}), "tests.enh.ph") == ""
+
+    spec_prod = SlotSpec(
+        name="tests.enh.ph_prod",
+        description="Prod placeholder",
+        placeholder=make_placeholder,
+        placeholder_in_prod=True,
+    )
+    snap_prod = build_snapshot(slots=[spec_prod], contributions=[])
+    with override_settings(DEBUG=False, DJSLOTS={"DEBUG_OVERLAY": False}):
+        conf.reload_conf()
+        with override_snapshot(snap_prod):
+            req = RequestFactory().get("/")
+            assert '<span class="ghost-badge">Ghost</span>' in render_slot_prod(
+                Context({"request": req}), "tests.enh.ph_prod"
+            )
+
+    # Template tag {% slot "name" placeholder="..." %} override + Django 6.0 partial
+    spec_tag = SlotSpec(name="tests.enh.ph_tag", description="Tag override")
+    snap_tag = build_snapshot(slots=[spec_tag], contributions=[])
+    with override_settings(DEBUG=True, DJSLOTS={"DEBUG_OVERLAY": True}):
+        conf.reload_conf()
+        rebind_slot_tag()
+        tpl = Template(
+            '{% load djslots %}{% slot "tests.enh.ph_tag" '
+            'placeholder="tests/partials_fixture.html#card_snippet" title="Ghost Card" %}'
+        )
+        with override_snapshot(snap_tag):
+            req_on = RequestFactory().get("/?slots=1")
+            rendered = tpl.render(Context({"request": req_on}))
+            assert '<div class="partial-card">Ghost Card</div>' in rendered
+            assert 'empty=1 ids=""' in rendered
+
+    conf.reload_conf()
+    rebind_slot_tag()
+
+
+def test_slot_placeholder_safestring_enforcement_and_checks(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from djslots import checks as djslots_checks
+    from djslots import declarations as djslots_decl
+
+    # Callable returning plain str -> TypeError in DEBUG=True, escaped in DEBUG=False
+    bad_spec = SlotSpec(
+        name="tests.enh.bad_ph",
+        description="Unsafe placeholder",
+        placeholder=lambda ctx: "<script>alert(1)</script>",  # type: ignore[arg-type,return-value]
+    )
+    snap_bad = build_snapshot(slots=[bad_spec], contributions=[])
+    req_on = RequestFactory().get("/?slots=1")
+
+    with override_settings(DEBUG=True, DJSLOTS={"DEBUG_OVERLAY": True}):
+        conf.reload_conf()
+        with override_snapshot(snap_bad), pytest.raises(TypeError, match="SafeString"):
+            render_slot_debug(Context({"request": req_on}), "tests.enh.bad_ph")
+
+    bad_prod = SlotSpec(
+        name="tests.enh.bad_ph_prod",
+        description="Unsafe prod placeholder",
+        placeholder=lambda ctx: "<b>unsafe</b>",  # type: ignore[arg-type,return-value]
+        placeholder_in_prod=True,
+    )
+    snap_bad_prod = build_snapshot(slots=[bad_prod], contributions=[])
+    with override_settings(DEBUG=False, DJSLOTS={"DEBUG_OVERLAY": False}):
+        conf.reload_conf()
+        with override_snapshot(snap_bad_prod):
+            out = render_slot_prod(Context({"request": req_on}), "tests.enh.bad_ph_prod")
+            assert "&lt;b&gt;unsafe&lt;/b&gt;" in out
+
+    # check_djslots emits E003 for missing placeholder template
+    missing_tpl_spec = SlotSpec(
+        name="tests.enh.missing_ph",
+        description="Missing placeholder tpl",
+        placeholder="does_not_exist/ghost.html",
+    )
+    snap_missing = build_snapshot(slots=[missing_tpl_spec], contributions=[])
+    with override_snapshot(snap_missing):
+        errs = [e for e in djslots_checks.check_djslots(None) if e.id == "djslots.E003"]
+        assert any("does_not_exist/ghost.html" in e.msg for e in errs)
+
+    # Pre-Django 6.0 rejects '#' in SlotSpec.placeholder at declaration and check time
+    monkeypatch.setattr(djslots_decl.django, "VERSION", (5, 2, 0, "final", 0))
+    with pytest.raises(ValueError, match=r"Django >= 6\.0"):
+        SlotSpec(
+            name="tests.enh.dj5_ph",
+            description="DJ5 partial placeholder",
+            placeholder="tests/partials.html#pill",
+        )
+
+    conf.reload_conf()

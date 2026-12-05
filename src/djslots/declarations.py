@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 from types import MappingProxyType
 from typing import Any
+
+import django
+from django.utils.safestring import SafeString
 
 from djslots.contributions import ALL_KINDS
 
@@ -34,6 +37,8 @@ class SlotSpec:
     since: str = "0.1"
     aliases: tuple[str, ...] = ()
     max_contributions: int | None = None
+    placeholder: str | Callable[[Any], SafeString] = ""
+    placeholder_in_prod: bool = False
     meta: Mapping[str, Any] = field(default_factory=lambda: MappingProxyType({}))
 
     def __post_init__(self) -> None:
@@ -44,6 +49,15 @@ class SlotSpec:
             )
         if not self.description.strip():
             raise ValueError(f"SlotSpec {self.name!r} requires a non-empty description.")
+        if (
+            isinstance(self.placeholder, str)
+            and "#" in self.placeholder
+            and django.VERSION < (6, 0)
+        ):
+            raise ValueError(
+                f"Placeholder template {self.placeholder!r} contains '#': "
+                "partial addressing requires Django >= 6.0."
+            )
         if not isinstance(self.context, MappingProxyType):
             object.__setattr__(self, "context", MappingProxyType(dict(self.context)))
         if not isinstance(self.kinds, frozenset):
