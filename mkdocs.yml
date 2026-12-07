@@ -10,6 +10,15 @@ theme:
     - navigation.sections
     - content.code.copy
 
+markdown_extensions:
+  - admonition
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+      use_pygments: true
+  - pymdownx.inlinehilite
+  - pymdownx.superfences
+
 nav:
   - Home: index.md
   - Quickstart: quickstart.md
