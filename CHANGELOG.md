@@ -7,11 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
-- GitHub Actions CI (`lint` + Python 3.12–3.14 / Django 5.2–6.1 test matrix) and PyPI Trusted Publishing workflow.
-- Community health files (`CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `CHANGELOG.md`) and GitHub Issue/PR templates.
-
-## [0.1.0] - 2026-12-05
+## [0.1.0] - 2026-12-07
 
 ### Added
 - Initial release of `djslots`:
@@ -20,3 +16,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Pluggable `permissions=`, `feature=`, `models=`, and `visible=` visibility hooks.
   - Slot placeholder UI elements (`SlotSpec.placeholder`, `placeholder_in_prod`) and interactive `?slots=1` / `?slots=0` DEBUG overlay with CSP nonce and HTMX support.
   - Management commands (`check_slots`, `list_slots`, `export_slot_catalog`), `/__djslots__/` inspector, and `example_project` ISP CRM demo.
+- GitHub Actions CI (`lint` + Python 3.12–3.14 / Django 5.2–6.1 test matrix), PyPI & TestPyPI Trusted Publishing workflows, and Dependabot.
+- Community health files (`CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `CHANGELOG.md`) and GitHub Issue/PR templates.
