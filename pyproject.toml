@@ -12,6 +12,7 @@ requires-python = ">=3.12"
 authors = [
     { name = "djslots contributors" },
 ]
+keywords = ["django", "ui", "plugins", "extensibility", "slots"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Environment :: Web Environment",
@@ -38,11 +39,16 @@ dependencies = [
 
 [project.urls]
 Homepage = "https://github.com/AKRASH-Nadeem/djslots"
+Documentation = "https://akrash-nadeem.github.io/djslots/"
 Repository = "https://github.com/AKRASH-Nadeem/djslots"
 Issues = "https://github.com/AKRASH-Nadeem/djslots/issues"
 Changelog = "https://github.com/AKRASH-Nadeem/djslots/blob/main/CHANGELOG.md"
+Roadmap = "https://github.com/AKRASH-Nadeem/djslots/discussions"
 
 [project.optional-dependencies]
+docs = [
+    "mkdocs-material>=9.5",
+]
 dev = [
     "pytest>=8.0",
     "pytest-django>=4.9",

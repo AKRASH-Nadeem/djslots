@@ -26,6 +26,14 @@ Every pull request must pass tests (with >=90% coverage), `ruff`, and `mypy`:
 
 To test across the full Python/Django matrix locally, run `nox`.
 
+## Feedback & Discussions
+
+Before opening an issue or pull request for a new feature, API change, or usage question, please use [GitHub Discussions](https://github.com/AKRASH-Nadeem/djslots/discussions):
+
+- **Q&A:** Usage questions and integration help.
+- **Ideas & RFCs:** Propose changes to slot APIs, stability guarantees, or new contribution types.
+- **Feedback Wanted:** Share what you tried, how long setup took, and any friction you encountered.
+
 ## Pull Request Guidelines
 
 - **Discuss big changes first:** Open a [GitHub Discussion](https://github.com/AKRASH-Nadeem/djslots/discussions) or Issue before implementing large API changes.
