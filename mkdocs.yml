@@ -1,0 +1,22 @@
+site_name: djslots
+site_description: WordPress-like UI extensibility slots for Django applications.
+site_url: https://akrash-nadeem.github.io/djslots/
+repo_url: https://github.com/AKRASH-Nadeem/djslots
+repo_name: AKRASH-Nadeem/djslots
+
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - content.code.copy
+
+nav:
+  - Home: index.md
+  - Quickstart: quickstart.md
+  - Concepts & Lifecycle: concepts.md
+  - Slot API: slot-api.md
+  - Contributions: contributions.md
+  - Visibility & Failure Isolation: visibility.md
+  - Security: security.md
+  - Testing & Tooling: testing.md
+  - Versioning & Migration to v1: migration-v1.md

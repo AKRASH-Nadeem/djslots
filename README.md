@@ -8,102 +8,153 @@
 
 **WordPress-like UI extensibility slots for Django applications.**
 
-`djslots` lets a host Django application declare named UI extension points (*slots*) in its templates while allowing independent Django apps added to `INSTALLED_APPS` to contribute navigation items, action buttons, and template/callable panels — **with zero host template edits**.
+[PyPI](https://pypi.org/project/djslots/) · [Documentation](https://akrash-nadeem.github.io/djslots/) · [Roadmap & RFCs](https://github.com/AKRASH-Nadeem/djslots/discussions) · [Feedback](https://github.com/AKRASH-Nadeem/djslots/discussions)
 
-Supports **Django 5.2+** and **Django 6.0+** (including `{% partialdef %}` `#partial` addressing).
+---
 
-## Key Properties
+## Why `djslots`?
 
-- **Protocol-only:** No CSS, no component library, no theme lock-in. The host owns all markup.
-- **Installed means active:** Presence in `INSTALLED_APPS` activates contributions. No database tables, no runtime toggles.
-- **Immutable frozen registry:** `slots.py` and `ui.py` are autodiscovered at startup and frozen into a thread-safe `Snapshot` (including immutable `SlotSpec.meta`).
-- **Strategy B rendering:** Uses `get_template(...).template.render(context)` inside `context.push(extra)` so context processors run **once per page** and variables never leak. Supports Django 6.0+ `#partial` template syntax as well as standard templates and `CallableContribution` for Django 5.2+.
-- **Pluggable visibility hooks:** Supports `permissions=` (with `user._perm_cache` O(1) fast path and custom `PERMISSION_CHECKER` hook), `feature=` (with memoized `FEATURE_CHECKER` hook), `models=`, and `visible=` predicates.
-- **Placeholder UI elements:** `SlotSpec.placeholder` (template path, `#partial`, or `Callable[[SlotContext], SafeString]`) and `{% slot "..." placeholder="..." %}` render ghost placeholders when a slot has `0` visible contributions during `?slots=1` overlay inspection (or in production when `placeholder_in_prod=True`).
-- **Failure isolation:** In `STRICT=False` (default in prod), a failing contribution logs an error, emits `contribution_failed`, and renders `""` (or an error box in `DEBUG=True`).
-- **System checks & tooling:** `manage.py check_slots`, `manage.py list_slots`, `manage.py export_slot_catalog`, `/__djslots__/` inspector, and an interactive DEBUG overlay (`?slots=1` / `?slots=0`).
+Modular Django applications often hit a wall when multiple independent apps need to inject panels, action buttons, or navigation items into shared host templates. Without a contract, teams resort to editing host templates for every new feature, scattering brittle template overrides across apps, or coupling core views to optional plugins.
 
-## Quickstart
+`djslots` provides a **protocol-only** extension layer: the host app declares named *slots* in `slots.py` and places `{% slot %}` or `{% slot_items %}` tags in its templates, while any app in `INSTALLED_APPS` can contribute UI blocks or menu items from `ui.py`—**with zero host template edits**, no database tables, and no CSS or component lock-in.
+
+### Who It Is For
+- Multi-app Django platforms, SaaS cores, and internal portals where optional apps or modules extend shared screens.
+- Teams that want strict startup validation (`manage.py check_slots`), predictable permissions/feature gating, and full ownership of HTML/CSS.
+
+### Who It Is Not For (and Alternatives)
+- **Single monolithic apps** with no independent plugins: plain `{% include %}` or template inheritance is simpler.
+- **Runtime user-configurable dashboards** stored in a database: `djslots` is intentionally static-per-boot (`INSTALLED_APPS`).
+- **Pre-styled UI kits / admin replacements:** `djslots` ships zero CSS. Compare with Django template overrides, `django-admin` customization, or component libraries like `django-components` / `cotton` when you want reusable UI widgets rather than cross-app extension points.
+
+---
+
+## Installation
+
+```bash
+pip install djslots
+```
+
+Or with `uv`:
+
+```bash
+uv add djslots
+```
+
+- **Supported Python:** `3.12`, `3.13`, `3.14`
+- **Supported Django:** `5.2`, `6.0`, `6.1`
+
+> [!NOTE]
+> **0.1.0 Alpha Caveat:** `djslots` is currently in `0.1.0` alpha. Slot names and public APIs may change before `1.0`. Applications and installed apps control the visibility of contributions.
+
+---
+
+## Architecture
+
+```text
+Host App (slots.py) ──▶ declare(SlotSpec) ──┐
+                                            ├──▶ Startup Snapshot (Frozen) ──▶ {% slot %} / {% slot_items %}
+Plugin App (ui.py)  ──▶ contribute(...)  ───┘      (AppConfig.ready)            (Visibility + Failure Isolation)
+```
+
+1. **Startup:** `AppConfig.ready()` autodiscovers `slots.py` and `ui.py` across `INSTALLED_APPS` and freezes everything into a thread-safe `Snapshot`.
+2. **Rendering:** `TemplateContribution` uses Strategy B (`get_template(...).template.render(context)` inside `context.push(extra)`), so context processors run **once per page** and variables never leak.
+
+---
+
+## Quickstart & Real Extension Example
 
 1. Add `"djslots"` to `INSTALLED_APPS` (ensure `django.template.context_processors.request` is enabled).
-2. Declare a slot in `your_host_app/slots.py`:
-   ```python
-   from djslots import SlotSpec, declare
+2. **Host app** declares a slot in `crm_core/slots.py` and renders it in a template:
 
-   declare(
-       SlotSpec(
-           name="crm.customer.detail.sidebar",
-           description="Customer sidebar panels",
-           placeholder="crm/slots/panel_placeholder.html",  # optional ghost placeholder
-           meta={"accepts": "panel"},
-       )
-   )
-   ```
-3. Render the slot in a host template:
-   ```django
-   {% load djslots %}
-   {% slot "crm.customer.detail.sidebar" object=customer %}
-   ```
-4. Contribute from any installed app's `ui.py`:
-   ```python
-   from djslots import TemplateContribution, contribute
+```python
+# crm_core/slots.py
+from djslots import SlotSpec, declare
 
-   contribute(
-       TemplateContribution(
-           id="billing.customer_balance",
-           slot="crm.customer.detail.sidebar",
-           template="billing/balance_panel.html",  # or "billing/partials.html#balance" on Django 6.0+
-           permissions=("billing.view_invoice",),
-           feature="billing_addon",
-           weight=100,
-       )
-   )
-   ```
+declare(SlotSpec(name="crm.customer.detail.sidebar", description="Customer sidebar panels"))
+```
+
+```django
+{% load djslots %}
+{% slot "crm.customer.detail.sidebar" object=customer %}
+```
+
+3. **Plugin app** contributes to that slot from `billing/ui.py` with zero edits to `crm_core`:
+
+```python
+# billing/ui.py
+from djslots import TemplateContribution, contribute
+
+contribute(
+    TemplateContribution(
+        id="billing.customer_balance",
+        slot="crm.customer.detail.sidebar",
+        template="billing/balance_panel.html",
+        permissions=("billing.view_invoice",),
+        feature="billing_addon",
+        weight=100,
+    )
+)
+```
+
+---
+
+## Before Adopting It & Security Warning
+
+- **Trust model (important):** `djslots` plugins are **not sandboxed**. `CallableContribution.render`, `context_fn`, `visible` predicates, callable `SlotSpec.placeholder`, and `PERMISSION_CHECKER` / `FEATURE_CHECKER` hooks execute arbitrary Python in your Django process. Only install trusted apps in `INSTALLED_APPS`.
+- **Hiding is not authorizing:** `permissions=`, `feature=`, `models=`, and `visible=` control UI presentation only—always protect underlying views with Django permissions.
+- **Static per boot:** Adding or removing contributions requires changing `INSTALLED_APPS` and restarting the process.
+- See [SECURITY.md](SECURITY.md) for built-in protections (`SafeString` enforcement, `Action.href` scheme validation, CSP-safe DEBUG overlay).
+
+---
+
+## Try the Live Demo (`example_project`)
+
+The repository includes an ISP CRM demo showing real host declarations in [example_project/crm_core/slots.py](example_project/crm_core/slots.py) and independent plugin contributions in [example_project/billing/ui.py](example_project/billing/ui.py):
+
+```bash
+uv sync --extra dev
+uv run python example_project/manage.py migrate
+uv run python example_project/manage.py runserver
+```
+
+Useful demo commands and inspection tools:
+
+```bash
+uv run python example_project/manage.py check_slots
+uv run python example_project/manage.py list_slots
+```
+
+Append `?slots=1` to any page when `DEBUG=True` to toggle the interactive slot overlay (`?slots=0` disables it):
+
+![ISP CRM Demo with djslots DEBUG overlay](docs/assets/demo-overlay.png)
+
+---
 
 ## Configuration (`DJSLOTS` in `settings.py`)
 
 ```python
 DJSLOTS = {
-    "DEBUG_OVERLAY": DEBUG,  # Enable ?slots=1 overlay in DEBUG
-    "STRICT": False,         # Raise instead of isolating failing contributions/placeholders
-    "PERMISSION_CHECKER": "myapp.slots_hooks.has_permission",  # Optional dotted path or callable
-    "FEATURE_CHECKER": "myapp.slots_hooks.is_feature_enabled", # Optional dotted path or callable
+    "DEBUG_OVERLAY": DEBUG,
+    "STRICT": False,
+    "PERMISSION_CHECKER": "myapp.slots_hooks.has_permission",
+    "FEATURE_CHECKER": "myapp.slots_hooks.is_feature_enabled",
 }
 ```
-
-## Debug Overlay (`?slots=1` / `?slots=0`)
-
-Append `?slots=1` to any page when `DEBUG=True` (and `DEBUG_OVERLAY=True`) to enable the persistent overlay cookie (`?slots=0` disables it):
-
-- **Viewport-accurate geometry:** Capture-phase scroll sync with `rAF` coalescing, ancestor `overflow` clipping, hidden-ancestor suppression, and `data-djslots-section` container highlighting.
-- **Color coding:** Blue (`#0ea5e9`) for populated slots, purple (`#6366f1`) for empty slots and rendered ghost placeholders.
-- **Interactive popover:** Hover or focus any slot label pill to inspect the full untruncated slot name, visible/registered counts, placeholder status, and contribution IDs, or click the pill to copy the slot name.
-- **HTMX & CSP friendly:** Re-discovers slots on `htmx:afterSwap` without re-injecting `overlay.js`, and attaches `request.csp_nonce` when present.
-
-## When NOT to Use `djslots`
-
-- If you only have one monolithic app and never plan to add/remove independent UI plugins, plain `{% include %}` is simpler.
-- If you need runtime end-user drag-and-drop dashboard customization stored in a database, `djslots` is intentionally static-per-boot (`INSTALLED_APPS`).
 
 ## Development
 
 ```bash
 uv venv --python 3.13
 uv pip install -e ".[dev]"
-.venv/bin/pytest
+.venv/bin/pytest --cov=djslots --cov-fail-under=90
 .venv/bin/ruff check src tests example_project benchmarks
 .venv/bin/mypy src
 ```
 
-Try the ISP CRM example project:
+## Contributing, Roadmap & Feedback
 
-```bash
-.venv/bin/python example_project/manage.py check_slots
-.venv/bin/python example_project/manage.py list_slots
-.venv/bin/python example_project/manage.py runserver
-```
-
-## Contributing & Security
-
-- Contributions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for local setup, testing, and PR guidelines, and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
-- For security reports, please read [SECURITY.md](SECURITY.md).
+- **Documentation:** [Full Docs](https://akrash-nadeem.github.io/djslots/)
+- **Feedback & Roadmap:** Join [GitHub Discussions](https://github.com/AKRASH-Nadeem/djslots/discussions) to ask questions, share ideas, or comment on `v1.0` API RFCs.
+- **Contributing:** See [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+- **Security:** See [SECURITY.md](SECURITY.md).
