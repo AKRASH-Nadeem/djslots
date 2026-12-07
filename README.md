@@ -1,10 +1,10 @@
 # djslots
 
 [![CI](https://github.com/AKRASH-Nadeem/djslots/actions/workflows/ci.yml/badge.svg)](https://github.com/AKRASH-Nadeem/djslots/actions/workflows/ci.yml)
-[![PyPI version](https://img.shields.io/pypi/v/djslots.svg)](https://pypi.org/project/djslots/)
-[![Python versions](https://img.shields.io/pypi/pyversions/djslots.svg)](https://pypi.org/project/djslots/)
-[![Django versions](https://img.shields.io/badge/django-5.2%20%7C%206.0%20%7C%206.1-0c4b33.svg)](https://www.djangoproject.com/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![PyPI version](https://img.shields.io/pypi/v/djslots)](https://pypi.org/project/djslots/)
+[![Python versions](https://img.shields.io/pypi/pyversions/djslots)](https://pypi.org/project/djslots/)
+[![Django versions](https://img.shields.io/badge/django-5.2%20%7C%206.0%20%7C%206.1-0c4b33)](https://www.djangoproject.com/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue)](LICENSE)
 
 **WordPress-like UI extensibility slots for Django applications.**
 
