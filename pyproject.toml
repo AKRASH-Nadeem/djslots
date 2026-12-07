@@ -37,9 +37,10 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/djslots/djslots"
-Repository = "https://github.com/djslots/djslots"
-Issues = "https://github.com/djslots/djslots/issues"
+Homepage = "https://github.com/AKRASH-Nadeem/djslots"
+Repository = "https://github.com/AKRASH-Nadeem/djslots"
+Issues = "https://github.com/AKRASH-Nadeem/djslots/issues"
+Changelog = "https://github.com/AKRASH-Nadeem/djslots/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 dev = [

@@ -8,7 +8,7 @@ from io import StringIO
 
 import pytest
 from django.core.management import call_command
-from django.db import connection, transaction
+from django.db import DatabaseError, connection, transaction
 from django.test import Client, override_settings
 
 from djslots import (
@@ -39,7 +39,8 @@ def test_system_checks_errors_and_warnings() -> None:
                 slot="tests.does.not_exist",
                 template="tests/contrib.html",
             ),
-            # E003: missing template, E005: wrong kind, E006: bad perm, E007: bad id prefix, E011: requires > API_VERSION
+            # E003: missing template, E005: wrong kind, E006: bad perm,
+            # E007: bad id prefix, E011: requires > API_VERSION
             TemplateContribution(
                 id="unknownapp.bad",
                 slot="tests.only.actions",
@@ -128,13 +129,18 @@ def test_inspector_view_debug_gate() -> None:
 
 @pytest.mark.skipif(
     os.environ.get("DJSLOTS_TEST_POSTGRES") != "1",
-    reason="PostgreSQL transaction-poisoning informational test runs only when DJSLOTS_TEST_POSTGRES=1.",
+    reason=(
+        "PostgreSQL transaction-poisoning informational test runs only "
+        "when DJSLOTS_TEST_POSTGRES=1."
+    ),
 )
-@pytest.mark.xfail(reason="Known Django/psycopg limit: failed query inside atomic poisons transaction.")
+@pytest.mark.xfail(
+    reason="Known Django/psycopg limit: failed query inside atomic poisons transaction."
+)
 @pytest.mark.django_db
 def test_postgres_failed_query_in_atomic() -> None:
     with transaction.atomic():
-        with pytest.raises(Exception), connection.cursor() as cur:
+        with pytest.raises(DatabaseError), connection.cursor() as cur:
             cur.execute("SELECT * FROM nonexistent_table_djslots")
         # Subsequent query inside the same atomic block fails with TransactionManagementError
         with connection.cursor() as cur:

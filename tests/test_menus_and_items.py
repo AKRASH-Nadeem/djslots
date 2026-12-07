@@ -24,8 +24,20 @@ def test_menu_active_and_pruning() -> None:
     snap = build_snapshot(
         slots=[SlotSpec(name="tests.nav.main", description="Main nav")],
         contributions=[
-            MenuGroup(id="testapp.grp_billing", slot="tests.nav.main", label="Billing", slug="billing", weight=10),
-            MenuGroup(id="testapp.grp_admin", slot="tests.nav.main", label="Admin", slug="admin", weight=20),
+            MenuGroup(
+                id="testapp.grp_billing",
+                slot="tests.nav.main",
+                label="Billing",
+                slug="billing",
+                weight=10,
+            ),
+            MenuGroup(
+                id="testapp.grp_admin",
+                slot="tests.nav.main",
+                label="Admin",
+                slug="admin",
+                weight=20,
+            ),
             MenuItem(
                 id="testapp.item_bill",
                 slot="tests.nav.main",
@@ -93,7 +105,13 @@ def test_slot_items_actions() -> None:
     snap = build_snapshot(
         slots=[SlotSpec(name="tests.page.actions", description="Actions")],
         contributions=[
-            Action(id="testapp.act_edit", slot="tests.page.actions", label="Edit", url_name="home", weight=10),
+            Action(
+                id="testapp.act_edit",
+                slot="tests.page.actions",
+                label="Edit",
+                url_name="home",
+                weight=10,
+            ),
             Action(
                 id="testapp.act_del",
                 slot="tests.page.actions",

@@ -39,8 +39,12 @@ def test_registry_builder_edges() -> None:
     # Identical duplicate spec is idempotent (not added to duplicate_slots)
     builder.add_slot(spec)
 
-    c1 = TemplateContribution(id="testapp.dup", slot="tests.edge.slot", template="tests/contrib.html")
-    c2 = TemplateContribution(id="testapp.dup", slot="tests.edge.slot", template="tests/contrib.html")
+    c1 = TemplateContribution(
+        id="testapp.dup", slot="tests.edge.slot", template="tests/contrib.html"
+    )
+    c2 = TemplateContribution(
+        id="testapp.dup", slot="tests.edge.slot", template="tests/contrib.html"
+    )
     builder.add_contribution(c1)
     builder.add_contribution(c2)
 
@@ -92,10 +96,16 @@ def test_visibility_all_branches() -> None:
     req_anon.user = AnonymousUser()
     ctx_anon = SlotContext(request=req_anon, kwargs={}, template_context=Context({}))
     assert is_visible(c_perm, ctx_anon) is False
-    assert explain_visibility(c_perm, ctx_anon) == (False, ("PERMISSION_DENIED:testapp.view_widget",))
+    assert explain_visibility(c_perm, ctx_anon) == (
+        False,
+        ("PERMISSION_DENIED:testapp.view_widget",),
+    )
 
     assert is_visible(c_perm, ctx_anon) is False
-    assert explain_visibility(c_perm, ctx_anon) == (False, ("PERMISSION_DENIED:testapp.view_widget",))
+    assert explain_visibility(c_perm, ctx_anon) == (
+        False,
+        ("PERMISSION_DENIED:testapp.view_widget",),
+    )
 
     c_model = TemplateContribution(
         id="testapp.model_req",
@@ -129,7 +139,9 @@ def test_visibility_all_branches() -> None:
 
     req_ok = RequestFactory().get("/")
     req_ok.user = AllowUser()  # type: ignore[assignment]
-    ctx_ok = SlotContext(request=req_ok, kwargs={"object": Widget(name="W")}, template_context=Context({}))
+    ctx_ok = SlotContext(
+        request=req_ok, kwargs={"object": Widget(name="W")}, template_context=Context({})
+    )
     assert explain_visibility(c_perm, ctx_ok) == (True, ())
     assert explain_visibility(c_perm, ctx_ok) == (True, ())
 
@@ -148,14 +160,23 @@ def test_declarations_and_contributions_validation() -> None:
     assert isinstance(spec.kinds, frozenset)
 
     with pytest.raises(NotImplementedError):
-        MenuItem(id="testapp.m", slot="tests.valid.name", label="M", url_name="home", before=None, after="x")  # type: ignore[arg-type]
+        MenuItem(
+            id="testapp.m",
+            slot="tests.valid.name",
+            label="M",
+            url_name="home",
+            before=None,
+            after="x",
+        )  # type: ignore[arg-type]
     with pytest.raises(ValueError, match="requires either 'url_name' or 'href'"):
         Action(id="testapp.a", slot="tests.valid.name", label="A")
-    with pytest.raises(ValueError, match="Action.method"):
+    with pytest.raises(ValueError, match=r"Action\.method"):
         Action(id="testapp.a", slot="tests.valid.name", label="A", href="/x", method="put")  # type: ignore[arg-type]
 
     # SlotContext __getitem__ and get
-    ctx = SlotContext(request=RequestFactory().get("/"), kwargs={"a": 1}, template_context=Context({"b": 2}))
+    ctx = SlotContext(
+        request=RequestFactory().get("/"), kwargs={"a": 1}, template_context=Context({"b": 2})
+    )
     assert ctx["a"] == 1
     assert ctx["b"] == 2
     assert ctx.get("a") == 1

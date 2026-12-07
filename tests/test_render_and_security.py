@@ -119,10 +119,10 @@ def test_href_scheme_validation() -> None:
     Action(id="testapp.ok2", slot="tests.page.main", label="OK", href="https://example.com")
     Action(id="testapp.ok3", slot="tests.page.main", label="OK", href="http://example.com")
 
-    with pytest.raises(ValueError, match="Action.href"):
+    with pytest.raises(ValueError, match=r"Action\.href"):
         Action(id="testapp.xss1", slot="tests.page.main", label="Bad", href="javascript:alert(1)")
 
-    with pytest.raises(ValueError, match="Action.href"):
+    with pytest.raises(ValueError, match=r"Action\.href"):
         Action(id="testapp.xss2", slot="tests.page.main", label="Bad", href="data:text/html,hi")
 
 
@@ -137,7 +137,7 @@ def test_partial_syntax_allowed_on_django_6(monkeypatch: pytest.MonkeyPatch) -> 
     assert c.template == "tests/contrib.html#card"
 
     monkeypatch.setattr(django, "VERSION", (5, 2, 0, "final", 0))
-    with pytest.raises(ValueError, match="partial addressing requires Django >= 6.0"):
+    with pytest.raises(ValueError, match=r"partial addressing requires Django >= 6\.0"):
         TemplateContribution(
             id="testapp.partial_old",
             slot="tests.page.main",
@@ -174,7 +174,9 @@ def test_n_plus_one_guard_warns_once(caplog: pytest.LogCaptureFixture) -> None:
         contributions=[],
     )
     req = RequestFactory().get("/")
-    with override_settings(DEBUG=True, DJSLOTS={"DEBUG_OVERLAY": True, "MAX_SLOT_RENDERS_PER_REQUEST": 3}):
+    with override_settings(
+        DEBUG=True, DJSLOTS={"DEBUG_OVERLAY": True, "MAX_SLOT_RENDERS_PER_REQUEST": 3}
+    ):
         conf.reload_conf()
         rebind_slot_tag()
         with override_snapshot(snap), caplog.at_level(logging.WARNING, logger="djslots"):

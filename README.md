@@ -1,5 +1,11 @@
 # djslots
 
+[![CI](https://github.com/AKRASH-Nadeem/djslots/actions/workflows/ci.yml/badge.svg)](https://github.com/AKRASH-Nadeem/djslots/actions/workflows/ci.yml)
+[![PyPI version](https://img.shields.io/pypi/v/djslots.svg)](https://pypi.org/project/djslots/)
+[![Python versions](https://img.shields.io/pypi/pyversions/djslots.svg)](https://pypi.org/project/djslots/)
+[![Django versions](https://img.shields.io/badge/django-5.2%20%7C%206.0%20%7C%206.1-0c4b33.svg)](https://www.djangoproject.com/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 **WordPress-like UI extensibility slots for Django applications.**
 
 `djslots` lets a host Django application declare named UI extension points (*slots*) in its templates while allowing independent Django apps added to `INSTALLED_APPS` to contribute navigation items, action buttons, and template/callable panels — **with zero host template edits**.
@@ -96,3 +102,8 @@ Try the ISP CRM example project:
 .venv/bin/python example_project/manage.py list_slots
 .venv/bin/python example_project/manage.py runserver
 ```
+
+## Contributing & Security
+
+- Contributions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for local setup, testing, and PR guidelines, and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+- For security reports, please read [SECURITY.md](SECURITY.md).
