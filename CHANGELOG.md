@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0.post1] - 2026-12-07
+
 ### Added
 - MkDocs documentation site (`mkdocs.yml`, `docs/` guide pages, and `.github/workflows/docs.yml` for GitHub Pages) with Pygments code syntax highlighting (`pymdownx.highlight`, `pymdownx.superfences`, `admonition`).
 - Package keywords (`django`, `ui`, `plugins`, `extensibility`, `slots`), `Documentation`, and `Roadmap` URLs in `pyproject.toml`.
