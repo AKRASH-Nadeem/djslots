@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Rewrote `README.md` as a user-oriented landing page with installation (`pip` / `uv`), `0.1.0` alpha caveats, architecture diagram, alternatives, security trust warning, and demo instructions.
 - Updated `CONTRIBUTING.md` to highlight discussion-based feedback on GitHub Discussions.
-- Updated GitHub Actions workflow versions (`upload-pages-artifact@v5`, `deploy-pages@v5`, `setup-uv@v10`).
+- Updated GitHub Actions workflow versions (`upload-pages-artifact@v5`, `deploy-pages@v5`, `setup-uv@v10.4.2`).
 
 ## [0.1.0] - 2026-12-07
 
