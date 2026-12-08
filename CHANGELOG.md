@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0.post2] - 2026-12-08
+
+### Added
+- `.github/ISSUE_TEMPLATE/trial-report.yml` issue form for collecting real-world multi-app integration feedback.
+- Documentation guides: `docs/migrating-existing-app.md`, `docs/recipes.md`, and `docs/comparison.md` (added to `mkdocs.yml`).
+- `.devcontainer/devcontainer.json` for one-click GitHub Codespaces `example_project` demo.
+- Animated demo walkthrough (`docs/assets/demo-overlay.gif`) embedded in `README.md`.
+
+### Changed
+- Reordered `README.md` with a pain-first hook, Before/After template diff, "Help me test `djslots` before `1.0`" callout, and a 15-minute throwaway-branch trial guide.
+
 ## [0.1.0.post1] - 2026-12-07
 
 ### Added

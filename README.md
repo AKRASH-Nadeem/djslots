@@ -8,7 +8,12 @@
 
 **WordPress-like UI extensibility slots for Django applications.**
 
-[PyPI](https://pypi.org/project/djslots/) · [Documentation](https://akrash-nadeem.github.io/djslots/) · [Roadmap & RFCs](https://github.com/AKRASH-Nadeem/djslots/discussions) · [Feedback](https://github.com/AKRASH-Nadeem/djslots/discussions)
+> Stop editing host templates every time a new app needs a button or panel on the page. Declare a slot once. Let any installed app fill it. Remove the app and its UI cleans itself up—with **zero database tables**.
+
+[PyPI](https://pypi.org/project/djslots/) · [Documentation](https://akrash-nadeem.github.io/djslots/) · [Trial Report](https://github.com/AKRASH-Nadeem/djslots/issues/new?template=trial-report.yml) · [Roadmap & RFCs](https://github.com/AKRASH-Nadeem/djslots/discussions)
+
+> [!IMPORTANT]
+> **Help me test `djslots` before `1.0`:** Looking for developers with existing multi-app Django projects to spend 15 minutes trying `djslots` on a throwaway branch and share what worked, broke, or felt awkward. [Submit a 2-minute Trial Report](https://github.com/AKRASH-Nadeem/djslots/issues/new?template=trial-report.yml) or join [GitHub Discussions](https://github.com/AKRASH-Nadeem/djslots/discussions)—your feedback directly shapes `v1.0`.
 
 ---
 
@@ -17,6 +22,39 @@
 Modular Django applications often hit a wall when multiple independent apps need to inject panels, action buttons, or navigation items into shared host templates. Without a contract, teams resort to editing host templates for every new feature, scattering brittle template overrides across apps, or coupling core views to optional plugins.
 
 `djslots` provides a **protocol-only** extension layer: the host app declares named *slots* in `slots.py` and places `{% slot %}` or `{% slot_items %}` tags in its templates, while any app in `INSTALLED_APPS` can contribute UI blocks or menu items from `ui.py`—**with zero host template edits**, no database tables, and no CSS or component lock-in.
+
+### Before & After
+
+```django
+{# BEFORE: host template coupled to every optional app #}
+{% if "billing" in INSTALLED_APPS %}
+  {% include "billing/balance_panel.html" %}
+{% endif %}
+{% if "support" in INSTALLED_APPS %}
+  {% include "support/tickets_panel.html" %}
+{% endif %}
+```
+
+```django
+{# AFTER: host template never changes when apps are added or removed #}
+{% load djslots %}
+{% slot "crm.customer.detail.sidebar" object=customer %}
+```
+
+```python
+# billing/ui.py — independent app contributes with zero edits to the host
+from djslots import TemplateContribution, contribute
+
+contribute(
+    TemplateContribution(
+        id="billing.customer_balance",
+        slot="crm.customer.detail.sidebar",
+        template="billing/balance_panel.html",
+    )
+)
+```
+
+![djslots ISP CRM Demo walkthrough with ?slots=1 overlay and inspector](docs/assets/demo-overlay.gif)
 
 ### Who It Is For
 - Multi-app Django platforms, SaaS cores, and internal portals where optional apps or modules extend shared screens.
@@ -105,6 +143,22 @@ contribute(
 - **Hiding is not authorizing:** `permissions=`, `feature=`, `models=`, and `visible=` control UI presentation only—always protect underlying views with Django permissions.
 - **Static per boot:** Adding or removing contributions requires changing `INSTALLED_APPS` and restarting the process.
 - See [SECURITY.md](SECURITY.md) for built-in protections (`SafeString` enforcement, `Action.href` scheme validation, CSP-safe DEBUG overlay).
+
+---
+
+## Try It in Your Existing Project in 15 Minutes
+
+`djslots` creates **zero database tables and zero migrations**—if it isn't a fit, you just delete one branch.
+
+1. Create a throwaway branch (`git checkout -b test-djslots`), install `djslots`, add `"djslots"` to `INSTALLED_APPS`, and confirm `django.template.context_processors.request` is enabled.
+2. Pick one shared template in your project that multiple apps extend (e.g., a detail sidebar, action toolbar, or navbar).
+3. Declare one `SlotSpec` in `<host_app>/slots.py` and place `{% load djslots %}{% slot "..." %}` in that template.
+4. Move one secondary app's UI block into `<plugin_app>/ui.py` using `TemplateContribution`.
+5. Run `python manage.py check_slots` and `python manage.py list_slots`.
+6. Remove the secondary app from `INSTALLED_APPS`, restart, and confirm the host page still renders cleanly.
+7. Tell us how it went in a [Trial Report](https://github.com/AKRASH-Nadeem/djslots/issues/new?template=trial-report.yml) (even *"not a fit because..."* helps!).
+
+See [Migrating an Existing App](docs/migrating-existing-app.md) for a step-by-step Before/After walkthrough.
 
 ---
 
