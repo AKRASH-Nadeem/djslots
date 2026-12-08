@@ -1,0 +1,52 @@
+name: Trial Report
+description: Tell us how djslots worked (or didn't) when testing it in an existing Django project
+title: "[Trial]: "
+labels: ["feedback", "trial-report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for trying `djslots` in a real project! Even a 2-minute note or an honest "this wasn't a fit" helps shape `v1.0`.
+  - type: dropdown
+    id: outcome
+    attributes:
+      label: How did the trial go?
+      options:
+        - Worked well, I would use it
+        - Worked, but with friction
+        - Could not get it working
+        - Decided it is not a fit
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Environment (Python / Django / djslots)
+      placeholder: "Python 3.13, Django 5.2, djslots 0.1.0.post1"
+    validations:
+      required: true
+  - type: textarea
+    id: project
+    attributes:
+      label: What kind of project did you try it in?
+      description: Project size, number of apps, frontend stack (plain DTL, HTMX, Cotton, etc.), and what you tried to extend (no private details needed).
+    validations:
+      required: true
+  - type: textarea
+    id: friction
+    attributes:
+      label: Where did you get stuck or confused?
+      description: Setup, slots.py / ui.py discovery, context passing, check_slots errors, docs, etc.
+  - type: textarea
+    id: missing
+    attributes:
+      label: What was missing that you expected?
+  - type: dropdown
+    id: restart
+    attributes:
+      label: Is "slots are fixed at startup, restart to change" a problem for you?
+      options:
+        - "No"
+        - "Slight annoyance"
+        - "A dealbreaker"
+        - "Haven't thought about it"

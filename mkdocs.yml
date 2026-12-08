@@ -22,6 +22,9 @@ markdown_extensions:
 nav:
   - Home: index.md
   - Quickstart: quickstart.md
+  - Migrating an Existing App: migrating-existing-app.md
+  - Recipes: recipes.md
+  - Comparison: comparison.md
   - Concepts & Lifecycle: concepts.md
   - Slot API: slot-api.md
   - Contributions: contributions.md
