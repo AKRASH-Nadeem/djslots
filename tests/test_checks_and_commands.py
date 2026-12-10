@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 from io import StringIO
+from unittest.mock import patch
 
 import pytest
 from django.core.management import call_command
@@ -18,6 +19,7 @@ from djslots import (
     TemplateContribution,
 )
 from djslots.checks import check_djslots, check_djslots_urls
+from djslots.discovery import discover_and_freeze
 from djslots.testing import build_snapshot, override_snapshot
 
 
@@ -37,6 +39,11 @@ def test_system_checks_errors_and_warnings() -> None:
             TemplateContribution(
                 id="testapp.undeclared",
                 slot="tests.does.not_exist",
+                template="tests/contrib.html",
+            ),
+            TemplateContribution(
+                id="testapp.typo",
+                slot="tests.only.actons",
                 template="tests/contrib.html",
             ),
             # E003: missing template, E005: wrong kind, E006: bad perm,
@@ -80,6 +87,42 @@ def test_system_checks_errors_and_warnings() -> None:
     assert "djslots.E008" in ids
     assert "djslots.E011" in ids
     assert "djslots.W050" in ids
+
+    hints = {(m.id, m.obj.id): m.hint for m in core_msgs if m.obj and hasattr(m.obj, "id")}
+    assert hints["djslots.E001", "testapp.undeclared"] is None
+    assert (
+        hints["djslots.E001", "testapp.typo"]
+        == "Did you mean the declared slot 'tests.only.actions'?"
+    )
+    assert (
+        hints["djslots.E005", "unknownapp.bad"]
+        == "Use one of the allowed contribution kinds: Action."
+    )
+
+
+def test_request_context_processor_check_points_to_settings() -> None:
+    with override_settings(
+        TEMPLATES=[{"BACKEND": "django.template.backends.django.DjangoTemplates"}]
+    ):
+        messages = check_djslots()
+    message = next(m for m in messages if m.id == "djslots.E010")
+    assert message.hint is not None
+    assert "settings.py" in message.hint
+    assert "OPTIONS['context_processors']" in message.hint
+
+
+def test_discovery_error_retains_original_exception() -> None:
+    failure = ImportError("failed to import contribution")
+    with (
+        patch("djslots.discovery.registry.begin_discovery"),
+        patch("djslots.discovery.autodiscover_modules", side_effect=[None, failure]),
+        pytest.raises(ImportError) as raised,
+    ):
+        discover_and_freeze()
+
+    assert raised.value is failure
+    assert "discovering 'ui' modules" in raised.value.__notes__[0]
+    assert "manage.py check_slots" in raised.value.__notes__[0]
 
 
 def test_management_commands() -> None:
