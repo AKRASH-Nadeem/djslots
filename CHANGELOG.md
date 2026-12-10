@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0.post3] - 2026-12-10
+
+### Added
+- Typed, host-rendered data providers and a CRM example where multiple apps contribute variable-length dashboard cards.
+- Scenario guide, complete example-project walkthrough, and contribution/API references.
+- Inspector timing and query metrics for typed data providers.
+
+### Changed
+- Removed pre-1.0 compatibility shims and reserved ordering fields; slot names are canonical and numeric weights define order.
+- Expanded the example with row-scoped actions, a CSRF-protected POST action, opt-in failure isolation, and HTMX fragment behavior.
+
 ## [0.1.0.post2] - 2026-12-08
 
 ### Added

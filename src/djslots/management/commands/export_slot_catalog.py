@@ -46,7 +46,7 @@ class Command(BaseCommand):
                     "since": spec.since,
                     "kinds": sorted(k.__name__ for k in spec.kinds),
                     "context": {k: v.__name__ for k, v in sorted(spec.context.items())},
-                    "aliases": list(spec.aliases),
+                    "data_type": spec.data_type.__name__ if spec.data_type else None,
                     "max_contributions": spec.max_contributions,
                 }
             )

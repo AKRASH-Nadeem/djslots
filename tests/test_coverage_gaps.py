@@ -159,15 +159,13 @@ def test_declarations_and_contributions_validation() -> None:
     )
     assert isinstance(spec.kinds, frozenset)
 
-    with pytest.raises(NotImplementedError):
-        MenuItem(
-            id="testapp.m",
-            slot="tests.valid.name",
-            label="M",
-            url_name="home",
-            before=None,
-            after="x",
-        )  # type: ignore[arg-type]
+    menu_item = MenuItem(
+        id="testapp.m",
+        slot="tests.valid.name",
+        label="M",
+        url_name="home",
+    )
+    assert menu_item.weight == 100
     with pytest.raises(ValueError, match="requires either 'url_name' or 'href'"):
         Action(id="testapp.a", slot="tests.valid.name", label="A")
     with pytest.raises(ValueError, match=r"Action\.method"):

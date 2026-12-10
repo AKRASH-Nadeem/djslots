@@ -1,0 +1,8 @@
+{% load djslots %}
+{% partialdef dashboard_summary %}
+<section id="dashboard-summary" class="card">
+  <h2>Quick summary</h2>
+  <p>{{ customer_count }} customers are registered.</p>
+  {% slot "crm.dashboard.widgets" %}
+</section>
+{% endpartialdef %}

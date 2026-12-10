@@ -125,6 +125,15 @@ def test_href_scheme_validation() -> None:
     with pytest.raises(ValueError, match=r"Action\.href"):
         Action(id="testapp.xss2", slot="tests.page.main", label="Bad", href="data:text/html,hi")
 
+    for unsafe_href in ("//evil.example/path", "/\\\\evil.example", "/path\nnext"):
+        with pytest.raises(ValueError, match=r"Action\.href"):
+            Action(
+                id="testapp.unsafe_href",
+                slot="tests.page.main",
+                label="Bad",
+                href=unsafe_href,
+            )
+
 
 def test_partial_syntax_allowed_on_django_6(monkeypatch: pytest.MonkeyPatch) -> None:
     import django

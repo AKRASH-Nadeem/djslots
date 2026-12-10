@@ -25,7 +25,6 @@ class Snapshot:
     undeclared_contributions: tuple[Contribution, ...] = ()
     duplicate_ids: tuple[Contribution, ...] = ()
     duplicate_slots: tuple[tuple[SlotSpec, SlotSpec], ...] = ()
-    alias_to_canonical: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
 
 
 EMPTY_SNAPSHOT = Snapshot(
@@ -36,7 +35,6 @@ EMPTY_SNAPSHOT = Snapshot(
     undeclared_contributions=(),
     duplicate_ids=(),
     duplicate_slots=(),
-    alias_to_canonical=MappingProxyType({}),
 )
 
 
@@ -72,7 +70,6 @@ class RegistryBuilder:
 
         canonical_slots: dict[str, SlotSpec] = {}
         slots: dict[str, SlotSpec] = {}
-        alias_to_canonical: dict[str, str] = {}
         duplicate_slots: list[tuple[SlotSpec, SlotSpec]] = []
 
         for spec in self._slots:
@@ -83,9 +80,6 @@ class RegistryBuilder:
                 continue
             canonical_slots[spec.name] = spec
             slots[spec.name] = spec
-            for alias in spec.aliases:
-                slots[alias] = spec
-                alias_to_canonical[alias] = spec.name
 
         by_id: dict[str, Contribution] = {}
         duplicate_ids: list[Contribution] = []
@@ -106,12 +100,10 @@ class RegistryBuilder:
             grouped.setdefault(target_spec.name, []).append(c)
 
         by_slot: dict[str, tuple[Contribution, ...]] = {}
-        for canonical_name, spec in canonical_slots.items():
+        for canonical_name in canonical_slots:
             items = grouped.get(canonical_name, [])
             sorted_tuple = tuple(sorted(items, key=lambda item: (item.weight, item.id)))
             by_slot[canonical_name] = sorted_tuple
-            for alias in spec.aliases:
-                by_slot[alias] = sorted_tuple
 
         return Snapshot(
             slots=MappingProxyType(slots),
@@ -121,7 +113,6 @@ class RegistryBuilder:
             undeclared_contributions=tuple(undeclared_contributions),
             duplicate_ids=tuple(duplicate_ids),
             duplicate_slots=tuple(duplicate_slots),
-            alias_to_canonical=MappingProxyType(alias_to_canonical),
         )
 
 

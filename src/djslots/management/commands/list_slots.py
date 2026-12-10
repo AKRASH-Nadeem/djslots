@@ -43,8 +43,8 @@ class Command(BaseCommand):
                     "description": spec.description,
                     "stability": spec.stability.value,
                     "since": spec.since,
-                    "aliases": list(spec.aliases),
                     "kinds": sorted(k.__name__ for k in spec.kinds),
+                    "data_type": spec.data_type.__name__ if spec.data_type else None,
                     "contributions": [
                         {
                             "id": c.id,

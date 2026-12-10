@@ -2,7 +2,6 @@
 {% load djslots %}
 
 {% block content %}
-{% slot_items "crm.customer.list.row_actions" as row_actions %}
 <table>
   <thead>
     <tr>
@@ -19,6 +18,7 @@
         <div style="display:flex;align-items:center;gap:4px;">
           <a href="{% url 'crm_core:customer_detail' customer.pk %}" style="padding:3px 6px;border-radius:4px;background:#f1f5f9;color:#0f172a;text-decoration:none;font-size:11px;font-weight:600;">Edit</a>
           {% slot "crm.customer.list.inline_actions" object=customer %}
+          {% slot_items "crm.customer.list.row_actions" object=customer as row_actions %}
           {% for act in row_actions %}
             <a href="{{ act.url }}" style="font-size:11px;color:#0284c7;">{{ act.label }}</a>
           {% endfor %}

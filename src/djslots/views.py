@@ -54,7 +54,8 @@ def inspector_view(request: HttpRequest) -> HttpResponse:
                 "description": spec.description,
                 "stability": spec.stability.value,
                 "since": spec.since,
-                "aliases": ", ".join(spec.aliases) if spec.aliases else "—",
+                "kinds": ", ".join(sorted(kind.__name__ for kind in spec.kinds)),
+                "data_type": spec.data_type.__name__ if spec.data_type else "—",
                 "contributions": contrib_rows,
             }
         )

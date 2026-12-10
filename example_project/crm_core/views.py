@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+import django
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import render
 
@@ -27,8 +28,27 @@ def dashboard(request: HttpRequest) -> HttpResponse:
     return render(
         request,
         "crm_core/dashboard.html",
-        {"page_title": "ISP CRM Dashboard", "customer_count": len(CUSTOMERS)},
+        {
+            "page_title": "ISP CRM Dashboard",
+            "customer_count": len(CUSTOMERS),
+            "active_customer_count": sum(c.status == "Active" for c in CUSTOMERS.values()),
+            "show_ticket_metrics": request.GET.get("ticket_metrics", "1") == "1",
+        },
     )
+
+
+def dashboard_summary(request: HttpRequest) -> HttpResponse:
+    context = {"page_title": "Dashboard summary", "customer_count": len(CUSTOMERS)}
+    is_fragment_request = request.headers.get("HX-Request") == "true"
+    if is_fragment_request and django.VERSION >= (6, 0):
+        return render(
+            request,
+            "crm_core/partials/dashboard_summary.html#dashboard_summary",
+            context,
+        )
+    if is_fragment_request:
+        return render(request, "crm_core/partials/dashboard_summary_fallback.html", context)
+    return render(request, "crm_core/dashboard_summary_page.html", context)
 
 
 def customer_list(request: HttpRequest) -> HttpResponse:

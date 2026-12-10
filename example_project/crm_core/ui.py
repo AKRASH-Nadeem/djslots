@@ -2,7 +2,28 @@
 
 from __future__ import annotations
 
-from djslots import MenuItem, TemplateContribution, contribute
+from crm_core.contracts import DashboardCard
+from djslots import DataItem, DataProviderContribution, MenuItem, SlotContext, contribute
+
+
+def core_subscriber_cards(ctx: SlotContext) -> list[DataItem]:
+    count = int(ctx.get("customer_count", 0))
+    active = int(ctx.get("active_customer_count", 0))
+    return [
+        DataItem(
+            key="total-subscribers",
+            weight=10,
+            value=DashboardCard("Subscribers", str(count), "All customer accounts", "users"),
+        ),
+        DataItem(
+            key="active-subscribers",
+            weight=20,
+            value=DashboardCard(
+                "Active", str(active), "Accounts in good standing", "check", "green"
+            ),
+        ),
+    ]
+
 
 contribute(
     MenuItem(
@@ -25,26 +46,10 @@ contribute(
     )
 )
 contribute(
-    TemplateContribution(
-        id="crm_core.sub_card_total",
+    DataProviderContribution(
+        id="crm_core.subscriber_cards",
         slot="crm.dashboard.subscriber_cards",
-        template="crm_core/partials/subscriber_cards.html#card_total",
+        provide=core_subscriber_cards,
         weight=10,
-    )
-)
-contribute(
-    TemplateContribution(
-        id="crm_core.sub_card_active",
-        slot="crm.dashboard.subscriber_cards",
-        template="crm_core/partials/subscriber_cards.html#card_active",
-        weight=20,
-    )
-)
-contribute(
-    TemplateContribution(
-        id="crm_core.sub_card_past_due",
-        slot="crm.dashboard.subscriber_cards",
-        template="crm_core/partials/subscriber_cards.html#card_past_due",
-        weight=30,
     )
 )

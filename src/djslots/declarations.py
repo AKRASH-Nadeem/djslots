@@ -1,4 +1,4 @@
-"""Slot declarations and stability markers for djslots."""
+"""Slot declarations and stability metadata for djslots."""
 
 from __future__ import annotations
 
@@ -22,7 +22,6 @@ class Stability(StrEnum):
 
     STABLE = "stable"
     EXPERIMENTAL = "experimental"
-    DEPRECATED = "deprecated"
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -33,9 +32,9 @@ class SlotSpec:
     description: str
     kinds: frozenset[type] = ALL_KINDS
     context: Mapping[str, type] = field(default_factory=lambda: MappingProxyType({}))
+    data_type: type | None = None
     stability: Stability = Stability.STABLE
     since: str = "0.1"
-    aliases: tuple[str, ...] = ()
     max_contributions: int | None = None
     placeholder: str | Callable[[Any], SafeString] = ""
     placeholder_in_prod: bool = False
@@ -49,6 +48,8 @@ class SlotSpec:
             )
         if not self.description.strip():
             raise ValueError(f"SlotSpec {self.name!r} requires a non-empty description.")
+        if self.data_type is not None and not isinstance(self.data_type, type):
+            raise TypeError("SlotSpec.data_type must be a type or None.")
         if (
             isinstance(self.placeholder, str)
             and "#" in self.placeholder

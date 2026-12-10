@@ -2,7 +2,36 @@
 
 from __future__ import annotations
 
-from djslots import Action, MenuItem, TemplateContribution, contribute
+import django
+
+from crm_core.contracts import DashboardCard
+from djslots import (
+    Action,
+    DataItem,
+    DataProviderContribution,
+    MenuItem,
+    SlotContext,
+    TemplateContribution,
+    contribute,
+)
+
+ROW_PAY_TEMPLATE = (
+    "billing/partials/slots.html#row_pay_btn"
+    if django.VERSION >= (6, 0)
+    else "billing/partials/row_pay_btn.html"
+)
+
+
+def billing_subscriber_cards(ctx: SlotContext) -> list[DataItem]:
+    return [
+        DataItem(
+            key="monthly-recurring-revenue",
+            value=DashboardCard(
+                "Monthly recurring", "$4,250", "Across active plans", "currency", "violet"
+            ),
+        )
+    ]
+
 
 contribute(
     MenuItem(
@@ -30,9 +59,19 @@ contribute(
     Action(
         id="billing.create_invoice",
         slot="crm.customer.detail.actions",
-        label="Create Invoice",
+        label="Preview invoices",
         url_name="billing:invoices",
         weight=100,
+    )
+)
+contribute(
+    Action(
+        id="billing.reconcile",
+        slot="crm.customer.detail.actions",
+        label="Run reconciliation",
+        url_name="billing:reconcile",
+        method="post",
+        weight=110,
     )
 )
 contribute(
@@ -45,18 +84,28 @@ contribute(
     )
 )
 contribute(
-    TemplateContribution(
-        id="billing.subscriber_mrr_card",
+    Action(
+        id="billing.row_past_due_review",
+        slot="crm.customer.list.row_actions",
+        label="Past-due review",
+        url_name="billing:invoices",
+        weight=110,
+        visible=lambda ctx: ctx["object"].status == "Past Due",
+    )
+)
+contribute(
+    DataProviderContribution(
+        id="billing.subscriber_cards",
         slot="crm.dashboard.subscriber_cards",
-        template="billing/partials/slots.html#subscriber_mrr_card",
-        weight=25,
+        provide=billing_subscriber_cards,
+        weight=20,
     )
 )
 contribute(
     TemplateContribution(
         id="billing.row_pay_btn",
         slot="crm.customer.list.inline_actions",
-        template="billing/partials/slots.html#row_pay_btn",
+        template=ROW_PAY_TEMPLATE,
         weight=10,
     )
 )

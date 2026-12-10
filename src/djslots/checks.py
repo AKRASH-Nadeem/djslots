@@ -1,4 +1,4 @@
-"""Django system checks for djslots (E001-E013, W020, W040, W050, W060)."""
+"""Django system checks for djslots declarations and contributions."""
 
 from __future__ import annotations
 
@@ -16,11 +16,17 @@ from django.template.loader import get_template
 from django.urls import NoReverseMatch, reverse
 
 from djslots import conf, registry
-from djslots.contributions import Action, Contribution, MenuItem, TemplateContribution
-from djslots.declarations import Stability
+from djslots.contributions import (
+    Action,
+    Contribution,
+    DataProviderContribution,
+    MenuItem,
+    TemplateContribution,
+    is_safe_action_href,
+)
 
 _PERM_RE = re.compile(r"^[a-zA-Z0-9_]+\.[a-zA-Z0-9_]+$")
-_TAG_USAGE_RE = re.compile(r"\{%\s*(?:slot|slot_items|slot_menu)\s+[\"']([^\"']+)[\"']")
+_TAG_USAGE_RE = re.compile(r"\{%\s*(?:slot|slot_items|slot_menu|slot_data)\s+[\"']([^\"']+)[\"']")
 
 
 def _installed_app_labels() -> set[str]:
@@ -93,27 +99,6 @@ def _check_contribution_fields(
                 )
             )
 
-    # E011: requires > API_VERSION
-    if c.requires is not None and c.requires > conf.API_VERSION:
-        messages.append(
-            Error(
-                f"Contribution {c.id!r} requires djslots API_VERSION {c.requires}, "
-                f"but installed API_VERSION is {conf.API_VERSION}.",
-                id="djslots.E011",
-                obj=c,
-            )
-        )
-
-    # E012: before/after reserved
-    if c.before is not None or c.after is not None:
-        messages.append(
-            Error(
-                f"Contribution {c.id!r} sets reserved before/after fields.",
-                id="djslots.E012",
-                obj=c,
-            )
-        )
-
     # E009 & E003: TemplateContribution checks
     if isinstance(c, TemplateContribution):
         if "#" in c.template and django.VERSION < (6, 0):
@@ -149,49 +134,32 @@ def _check_contribution_fields(
         )
 
     # E013: Action.href scheme check
-    if isinstance(c, Action) and c.href:
-        lowered = c.href.strip().lower()
-        if not (
-            lowered.startswith("/")
-            or lowered.startswith("http://")
-            or lowered.startswith("https://")
-        ):
-            messages.append(
-                Error(
-                    f"Contribution {c.id!r} has unsafe Action.href {c.href!r}.",
-                    id="djslots.E013",
-                    obj=c,
-                )
+    if isinstance(c, Action) and c.href and not is_safe_action_href(c.href):
+        messages.append(
+            Error(
+                f"Contribution {c.id!r} has unsafe Action.href {c.href!r}.",
+                id="djslots.E013",
+                obj=c,
             )
+        )
 
     # E005: kind allowed by SlotSpec.kinds
     spec = snap.slots.get(c.slot)
-    if spec is not None:
-        if type(c) not in spec.kinds:
-            messages.append(
-                Error(
-                    f"Contribution {c.id!r} of kind {type(c).__name__} is not allowed "
-                    f"in slot {spec.name!r}.",
-                    id="djslots.E005",
-                    obj=c,
-                )
+    if spec is not None and type(c) not in spec.kinds:
+        messages.append(
+            Error(
+                f"Contribution {c.id!r} of kind {type(c).__name__} is not allowed "
+                f"in slot {spec.name!r}.",
+                id="djslots.E005",
+                obj=c,
             )
-        # W020: deprecated alias or DEPRECATED slot
-        if c.slot in snap.alias_to_canonical or spec.stability == Stability.DEPRECATED:
-            messages.append(
-                Warning(
-                    f"Contribution {c.id!r} targets deprecated slot or alias {c.slot!r}.",
-                    id="djslots.W020",
-                    obj=c,
-                )
-            )
-
+        )
     return messages
 
 
 @register("djslots")
 def check_djslots(app_configs: Sequence[Any] | None = None, **kwargs: Any) -> list[CheckMessage]:
-    """Core djslots system checks (E001-E003, E005-E013, W020, W040, W060)."""
+    """Core djslots system checks."""
     messages: list[CheckMessage] = []
     snap = registry._snapshot
     installed_labels = _installed_app_labels()
@@ -242,6 +210,23 @@ def check_djslots(app_configs: Sequence[Any] | None = None, **kwargs: Any) -> li
 
     # Per-slot placeholder checks (E003 / E009)
     for spec in snap.canonical_slots.values():
+        has_provider_kind = DataProviderContribution in spec.kinds
+        if has_provider_kind and spec.data_type is None:
+            messages.append(
+                Error(
+                    f"Slot {spec.name!r} accepts data providers but must declare data_type.",
+                    id="djslots.E015",
+                    obj=spec,
+                )
+            )
+        if not has_provider_kind and spec.data_type is not None:
+            messages.append(
+                Error(
+                    f"Slot {spec.name!r} declares data_type but does not accept data providers.",
+                    id="djslots.E016",
+                    obj=spec,
+                )
+            )
         if isinstance(spec.placeholder, str) and spec.placeholder:
             if "#" in spec.placeholder and django.VERSION < (6, 0):
                 messages.append(
@@ -282,8 +267,7 @@ def check_djslots(app_configs: Sequence[Any] | None = None, **kwargs: Any) -> li
     if snap.canonical_slots:
         used_names = _scan_template_slot_usages()
         for slot_name, spec in snap.canonical_slots.items():
-            names_to_check = {slot_name, *spec.aliases}
-            if not (names_to_check & used_names):
+            if slot_name not in used_names:
                 messages.append(
                     Warning(
                         f"Slot {slot_name!r} is declared but no literal template tag usage "
@@ -305,7 +289,7 @@ def check_djslots_urls(
     snap = registry._snapshot
 
     for c in snap.by_id.values():
-        if not isinstance(c, (MenuItem, Action)):
+        if not isinstance(c, MenuItem | Action):
             continue
         if not c.url_name:
             continue

@@ -32,9 +32,7 @@
       <span class="badge">{{ slot.stability }} &middot; since {{ slot.since }}</span>
     </div>
     <div>{{ slot.description }}</div>
-    {% if slot.aliases != "—" %}
-    <div class="meta" style="margin: 0.25rem 0 0;">Aliases: <code>{{ slot.aliases }}</code></div>
-    {% endif %}
+    <div class="meta">Accepted kinds: <code>{{ slot.kinds }}</code> · Data type: <code>{{ slot.data_type }}</code></div>
     {% if slot.contributions %}
     <table>
       <thead>

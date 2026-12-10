@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from crm_core.contracts import DashboardCard
 from djslots import (
     Action,
     CallableContribution,
+    DataProviderContribution,
     MenuGroup,
     MenuItem,
     SlotSpec,
@@ -73,8 +75,9 @@ declare(
 declare(
     SlotSpec(
         name="crm.dashboard.subscriber_cards",
-        description="Subscriber overview KPI cards (hybrid core + extension contributions).",
-        kinds=frozenset({TemplateContribution}),
+        description="Subscriber overview cards contributed as typed data and rendered by the host.",
+        kinds=frozenset({DataProviderContribution}),
+        data_type=DashboardCard,
         stability=Stability.STABLE,
         since="0.1",
     )

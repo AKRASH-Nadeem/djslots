@@ -1,21 +1,7 @@
-# Versioning & Migration to v1
+# Early-stage API policy
 
-## Semantic Versioning & `API_VERSION`
+`djslots` is pre-1.0 software. Public APIs, slot contracts, and contribution types may change directly while the package is being shaped. Breaking changes will be documented in the release notes and updated examples, but the package will not retain compatibility shims or require a deprecation cycle before 1.0.
 
-`djslots` follows [Semantic Versioning](https://semver.org/):
+Deploy the host app and all contributing Django apps together. They are discovered and frozen as one startup registry, so a host slot rename or contribution API change should be updated in the same codebase/release. Run `python manage.py check_slots` as part of deployment validation.
 
-- **`0.1.x` (Alpha):** Public APIs, `SlotSpec` fields, and contribution dataclasses may change in minor releases while community feedback is incorporated.
-- **`1.0.0` and beyond:** Breaking changes to public APIs will follow a formal deprecation cycle before removal.
-
-`djslots.API_VERSION` (currently `1`) allows contributions to declare `requires=API_VERSION` so `check_slots` can flag incompatible plugins.
-
-## Deprecation Policy
-
-- `SlotSpec.stability` (`Stability.EXPERIMENTAL`, `Stability.STABLE`, `Stability.DEPRECATED`) communicates slot lifecycle guarantees to plugin authors.
-- Deprecated slots or parameters will emit warnings via `check_slots` and be documented in `CHANGELOG.md` before removal.
-
-## Upgrade Guidance (`0.1.0` → `1.0`)
-
-- Pin `djslots>=0.1,<0.2` in downstream apps during the `0.1.x` alpha series.
-- Run `python manage.py check_slots` in CI to catch any newly introduced deprecation warnings or schema mismatches early.
-- Follow [GitHub Discussions](https://github.com/AKRASH-Nadeem/djslots/discussions) for the `RFC: slot API and stability` thread.
+When upgrading, read the release notes, update imports and declarations directly, run the example project and tests, then build and install the package artifact used by the deployment. Do not depend on removed aliases or old slot names.

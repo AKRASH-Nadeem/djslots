@@ -1,4 +1,4 @@
-"""Mandatory tests 4-7: Registry immutability, freeze guard, deterministic ordering, aliases."""
+"""Registry immutability, freeze guard, and deterministic ordering."""
 
 from __future__ import annotations
 
@@ -13,8 +13,7 @@ from djslots import (
     contribute,
     declare,
 )
-from djslots.checks import check_djslots
-from djslots.testing import build_snapshot, override_snapshot
+from djslots.testing import build_snapshot
 
 
 def test_frozen_snapshot_immutable() -> None:
@@ -85,24 +84,14 @@ def test_ordering_deterministic(items: list[tuple[int, str]]) -> None:
     assert ids2 == expected
 
 
-def test_alias_resolves_and_warns() -> None:
-    spec = SlotSpec(
-        name="tests.page.main",
-        description="Main",
-        aliases=("tests.page.legacy_main",),
-    )
+def test_only_declared_slot_names_receive_contributions() -> None:
+    spec = SlotSpec(name="tests.page.main", description="Main")
     contrib = TemplateContribution(
-        id="testapp.via_alias",
+        id="testapp.target_old_name",
         slot="tests.page.legacy_main",
         template="tests/contrib.html",
     )
     snap = build_snapshot(slots=[spec], contributions=[contrib])
-
-    # Both canonical and alias point to the exact same tuple
-    assert snap.by_slot["tests.page.main"] is snap.by_slot["tests.page.legacy_main"]
-    assert snap.by_slot["tests.page.main"] == (contrib,)
-
-    with override_snapshot(snap):
-        messages = check_djslots()
-    ids = {m.id for m in messages}
-    assert "djslots.W020" in ids
+    assert "tests.page.main" in snap.slots
+    assert "tests.page.legacy_main" not in snap.slots
+    assert contrib in snap.undeclared_contributions

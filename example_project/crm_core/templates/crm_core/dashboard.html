@@ -7,10 +7,23 @@
   <p style="color:#475569;">Scroll down to verify that the <code>djslots</code> overlay tracks slot boundaries inside the scrollable <code>&lt;main&gt;</code> container.</p>
 </div>
 
-<h3 style="margin:0 0 0.75rem;">Subscriber KPIs (Hybrid Core + Extension Contributions)</h3>
+<h3 style="margin:0 0 0.75rem;">Subscriber KPIs (typed app data, host-owned presentation)</h3>
 <div class="grid" style="margin-bottom:1.25rem;">
-  {% slot "crm.dashboard.subscriber_cards" %}
+  {% slot_data "crm.dashboard.subscriber_cards" show_ticket_metrics=show_ticket_metrics as cards %}
+  {% for entry in cards %}
+    <article class="card tone-{{ entry.value.tone }}" data-card-key="{{ entry.key }}">
+      <p style="margin:0;color:#64748b;font-size:.85rem;">{{ entry.value.icon }} · {{ entry.value.title }}</p>
+      <strong style="display:block;font-size:1.8rem;margin:.35rem 0;">{{ entry.value.value }}</strong>
+      <span style="color:#475569;">{{ entry.value.detail }}</span>
+    </article>
+  {% empty %}
+    <p>No KPI cards are currently available.</p>
+  {% endfor %}
 </div>
+
+<p><a href="?ticket_metrics=0">Hide ticket cards</a> · <a href="?ticket_metrics=1">Show ticket cards</a></p>
+<p><a href="?demo_failure=1">Show failure-isolation demo</a> · <a href="/">Return to healthy dashboard</a></p>
+<p><a href="{% url 'crm_core:dashboard_summary' %}">Open standalone summary</a> · Request the same route with <code>HX-Request: true</code> for a fragment response.</p>
 
 <h3 style="margin:0 0 0.75rem;">Platform Widgets</h3>
 <div class="grid">

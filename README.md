@@ -6,9 +6,9 @@
 [![Django versions](https://img.shields.io/badge/django-5.2%20%7C%206.0%20%7C%206.1-0c4b33)](https://www.djangoproject.com/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue)](LICENSE)
 
-**WordPress-like UI extensibility slots for Django applications.**
+**Static UI extension points for modular Django applications.**
 
-> Stop editing host templates every time a new app needs a button or panel on the page. Declare a slot once. Let any installed app fill it. Remove the app and its UI cleans itself up—with **zero database tables**.
+> Stop editing host templates every time a new app needs a button or panel on the page. Declare a slot once. Let any installed trusted app fill it. Remove the app and restart to rebuild the UI registry. The package itself adds **zero database tables**.
 
 [PyPI](https://pypi.org/project/djslots/) · [Documentation](https://akrash-nadeem.github.io/djslots/) · [Trial Report](https://github.com/AKRASH-Nadeem/djslots/issues/new?template=trial-report.yml) · [Roadmap & RFCs](https://github.com/AKRASH-Nadeem/djslots/discussions)
 
@@ -21,7 +21,7 @@
 
 Modular Django applications often hit a wall when multiple independent apps need to inject panels, action buttons, or navigation items into shared host templates. Without a contract, teams resort to editing host templates for every new feature, scattering brittle template overrides across apps, or coupling core views to optional plugins.
 
-`djslots` provides a **protocol-only** extension layer: the host app declares named *slots* in `slots.py` and places `{% slot %}` or `{% slot_items %}` tags in its templates, while any app in `INSTALLED_APPS` can contribute UI blocks or menu items from `ui.py`—**with zero host template edits**, no database tables, and no CSS or component lock-in.
+`djslots` provides a **startup-discovered** extension layer: the host app declares named *slots* in `slots.py` and places `{% slot %}`, `{% slot_items %}`, `{% slot_menu %}`, or `{% slot_data %}` tags in its templates. Once that contract exists, installed trusted apps can contribute UI blocks, typed card/tab data, or structured menu/action data from `ui.py` without further host-template edits. The package adds no database tables and imposes no CSS or component lock-in.
 
 ### Before & After
 
@@ -57,13 +57,13 @@ contribute(
 ![djslots ISP CRM Demo walkthrough with ?slots=1 overlay and inspector](docs/assets/demo-overlay.gif)
 
 ### Who It Is For
-- Multi-app Django platforms, SaaS cores, and internal portals where optional apps or modules extend shared screens.
+- Modular Django platforms, SaaS cores, and internal portals where separately maintained trusted apps extend shared screens.
 - Teams that want strict startup validation (`manage.py check_slots`), predictable permissions/feature gating, and full ownership of HTML/CSS.
 
 ### Who It Is Not For (and Alternatives)
 - **Single monolithic apps** with no independent plugins: plain `{% include %}` or template inheritance is simpler.
 - **Runtime user-configurable dashboards** stored in a database: `djslots` is intentionally static-per-boot (`INSTALLED_APPS`).
-- **Pre-styled UI kits / admin replacements:** `djslots` ships zero CSS. Compare with Django template overrides, `django-admin` customization, or component libraries like `django-components` / `cotton` when you want reusable UI widgets rather than cross-app extension points.
+- **Pre-styled UI kits / admin replacements:** `djslots` ships zero CSS. Compare with Django 6.0 Template Partials (`{% partial %}`), Django template overrides, `django-admin` customization, or component libraries like `django-components` / `cotton` when you want reusable UI widgets rather than cross-app extension points (see [Comparison & Django 6.0 Partials](https://akrash-nadeem.github.io/djslots/comparison/)).
 
 ---
 
@@ -91,12 +91,14 @@ uv add djslots
 
 ```text
 Host App (slots.py) ──▶ declare(SlotSpec) ──┐
-                                            ├──▶ Startup Snapshot (Frozen) ──▶ {% slot %} / {% slot_items %}
+                                            ├──▶ Startup Snapshot (Frozen) ──▶ slot / slot_items / slot_menu / slot_data
 Plugin App (ui.py)  ──▶ contribute(...)  ───┘      (AppConfig.ready)            (Visibility + Failure Isolation)
 ```
 
 1. **Startup:** `AppConfig.ready()` autodiscovers `slots.py` and `ui.py` across `INSTALLED_APPS` and freezes everything into a thread-safe `Snapshot`.
 2. **Rendering:** `TemplateContribution` uses Strategy B (`get_template(...).template.render(context)` inside `context.push(extra)`), so context processors run **once per page** and variables never leak.
+
+Use `DataProviderContribution` when one app needs to supply a variable number of typed values (for example, cards with different labels, icons, and semantic tones) while the host keeps control of the shared HTML. See [UI extension scenarios](docs/scenarios.md), the [contribution reference](docs/contributions.md), and the runnable [example project tour](docs/example-project.md).
 
 ---
 

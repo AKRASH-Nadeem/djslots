@@ -62,9 +62,7 @@ TEMPLATES = [
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 DJSLOTS = {
-    "STRICT": False,  # Demonstrate failure isolation with monitoring's broken widget
+    "STRICT": False,
     "DEBUG_OVERLAY": True,
+    "FEATURE_CHECKER": "isp_crm.feature_flags.is_enabled",
 }
-
-# Toggle to demonstrate failure isolation in the monitoring plugin
-MONITORING_BROKEN_WIDGET = True

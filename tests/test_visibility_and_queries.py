@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 from django.contrib.auth.models import Permission, User
 from django.contrib.contenttypes.models import ContentType
@@ -91,3 +93,74 @@ def test_permission_memoized_per_request() -> None:
         out = render_slot("tests.page.main", request=req)
     assert out.count("contrib") == 2
     assert req._djslots.perm_memo == {"testapp.view_widget": True}  # type: ignore[attr-defined]
+
+
+def test_custom_permission_checker_is_context_specific_per_request() -> None:
+    from django.test import override_settings
+
+    from djslots import conf
+
+    def checker(_user, _perm, ctx):  # type: ignore[no-untyped-def]
+        return ctx.get("object").pk == 1
+
+    snap = build_snapshot(
+        slots=[SlotSpec(name="tests.object.sidebar", description="Object sidebar")],
+        contributions=[
+            TemplateContribution(
+                id="testapp.object_panel",
+                slot="tests.object.sidebar",
+                template="tests/contrib.html",
+                permissions=("testapp.view_widget",),
+            )
+        ],
+    )
+    req = RequestFactory().get("/")
+    req.user = object()
+    with override_settings(DEBUG=False, DJSLOTS={"PERMISSION_CHECKER": checker}):
+        conf.reload_conf()
+        try:
+            with override_snapshot(snap):
+                assert "contrib" in render_slot(
+                    "tests.object.sidebar", request=req, object=SimpleNamespace(pk=1)
+                )
+                assert (
+                    render_slot("tests.object.sidebar", request=req, object=SimpleNamespace(pk=2))
+                    == ""
+                )
+        finally:
+            conf.reload_conf()
+
+
+def test_custom_feature_checker_is_context_specific_per_request() -> None:
+    from django.test import override_settings
+
+    from djslots import conf
+
+    def checker(_feature, ctx):  # type: ignore[no-untyped-def]
+        return ctx.get("object").pk == 1
+
+    snap = build_snapshot(
+        slots=[SlotSpec(name="tests.feature.sidebar", description="Feature sidebar")],
+        contributions=[
+            TemplateContribution(
+                id="testapp.feature_panel",
+                slot="tests.feature.sidebar",
+                template="tests/contrib.html",
+                feature="object_feature",
+            )
+        ],
+    )
+    req = RequestFactory().get("/")
+    with override_settings(DEBUG=False, DJSLOTS={"FEATURE_CHECKER": checker}):
+        conf.reload_conf()
+        try:
+            with override_snapshot(snap):
+                assert "contrib" in render_slot(
+                    "tests.feature.sidebar", request=req, object=SimpleNamespace(pk=1)
+                )
+                assert (
+                    render_slot("tests.feature.sidebar", request=req, object=SimpleNamespace(pk=2))
+                    == ""
+                )
+        finally:
+            conf.reload_conf()

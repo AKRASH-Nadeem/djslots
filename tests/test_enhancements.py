@@ -160,7 +160,7 @@ def test_unauthenticated_user_with_perm_cache_still_denied() -> None:
     assert explain_visibility(contrib, ctx) == (False, ("PERMISSION_DENIED:testapp.view_a",))
 
 
-def test_custom_permission_checker_dotted_path_and_memoization() -> None:
+def test_custom_permission_checker_dotted_path_without_context_unsafe_memoization() -> None:
     calls: list[str] = []
 
     def counting_checker(user: Any, perm: str, ctx: SlotContext) -> bool:
@@ -185,8 +185,8 @@ def test_custom_permission_checker_dotted_path_and_memoization() -> None:
         ctx = SlotContext(request=req, kwargs={}, template_context=Context({}))
         assert is_visible(contrib, ctx) is True
         assert explain_visibility(contrib, ctx) == (True, ())
-        # Memoized across repeated calls in the same request
-        assert calls == ["billing.manage"]
+        # Custom checkers receive context and may depend on it, so each check runs.
+        assert calls == ["billing.manage", "billing.manage"]
 
     # Also verify dotted-path resolution works
     with override_settings(
@@ -230,7 +230,7 @@ def test_invalid_hooks_raise_on_reload_conf() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_feature_checker_memoized_dotted_path_and_all_kinds() -> None:
+def test_feature_checker_dotted_path_and_all_kinds() -> None:
     with override_settings(
         DJSLOTS={"FEATURE_CHECKER": "tests.test_enhancements.custom_feature_checker"}
     ):
@@ -327,7 +327,7 @@ def test_feature_short_circuits_before_permissions_and_after_models() -> None:
             False,
             ("FEATURE_DISABLED:disabled_mod",),
         )
-        assert feature_calls == ["disabled_mod"]  # memoized: not called twice
+        assert feature_calls == ["disabled_mod", "disabled_mod"]
         assert perm_calls == []
         assert visible_calls == 0
 

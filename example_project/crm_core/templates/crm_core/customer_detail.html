@@ -23,7 +23,11 @@
     <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:1rem;">
       {% slot_items "crm.customer.detail.actions" object=customer as detail_actions %}
       {% for act in detail_actions %}
-        <a class="btn" href="{{ act.url }}">{{ act.label }}</a>
+        {% if act.method == "post" %}
+          <form method="post" action="{{ act.url }}">{% csrf_token %}<button class="btn" type="submit">{{ act.label }}</button></form>
+        {% else %}
+          <a class="btn" href="{{ act.url }}">{{ act.label }}</a>
+        {% endif %}
       {% endfor %}
     </div>
   </div>

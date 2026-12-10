@@ -2,18 +2,16 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Literal
+from typing import Any, Literal
+from urllib.parse import urlsplit
 
 import django
 from django.http import HttpRequest
 from django.template import Context
 from django.utils.functional import Promise
 from django.utils.safestring import SafeString
-
-if TYPE_CHECKING:
-    pass
 
 
 @dataclass(frozen=True, slots=True)
@@ -35,27 +33,23 @@ class SlotContext:
         return self.template_context.get(key, default)
 
 
-VisibilityContext = SlotContext
-
-
 def _validate_href(href: str) -> None:
     if not href:
         return
-    lowered = href.strip().lower()
-    if not (
-        lowered.startswith("/") or lowered.startswith("http://") or lowered.startswith("https://")
-    ):
+    if not is_safe_action_href(href):
         raise ValueError(f"Action.href must start with '/', 'http://', or 'https://'; got {href!r}")
 
 
-def _validate_base_fields(
-    before: Any,
-    after: Any,
-) -> None:
-    if before is not None or after is not None:
-        raise NotImplementedError(
-            "before/after ordering is reserved in djslots V1 and not implemented."
-        )
+def is_safe_action_href(href: str) -> bool:
+    """Return whether an Action href is a safe relative or explicit HTTP(S) URL."""
+    if not href or href != href.strip() or "\\" in href:
+        return False
+    if any(ord(char) < 32 or ord(char) == 127 for char in href):
+        return False
+    parsed = urlsplit(href)
+    if href.startswith("/"):
+        return not href.startswith("//") and not parsed.scheme and not parsed.netloc
+    return parsed.scheme.lower() in {"http", "https"} and bool(parsed.hostname and parsed.netloc)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -72,16 +66,10 @@ class MenuItem:
     weight: int = 100
     feature: str = ""
     permissions: tuple[str, ...] = ()
-    visible: Callable[[VisibilityContext], bool] | None = None
+    visible: Callable[[SlotContext], bool] | None = None
     models: tuple[str, ...] = ()
     active_url_names: tuple[str, ...] = ()
     active_prefixes: tuple[str, ...] = ()
-    requires: int | None = None
-    before: None = None
-    after: None = None
-
-    def __post_init__(self) -> None:
-        _validate_base_fields(self.before, self.after)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -96,14 +84,8 @@ class MenuGroup:
     weight: int = 100
     feature: str = ""
     permissions: tuple[str, ...] = ()
-    visible: Callable[[VisibilityContext], bool] | None = None
+    visible: Callable[[SlotContext], bool] | None = None
     models: tuple[str, ...] = ()
-    requires: int | None = None
-    before: None = None
-    after: None = None
-
-    def __post_init__(self) -> None:
-        _validate_base_fields(self.before, self.after)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -122,14 +104,10 @@ class Action:
     weight: int = 100
     feature: str = ""
     permissions: tuple[str, ...] = ()
-    visible: Callable[[VisibilityContext], bool] | None = None
+    visible: Callable[[SlotContext], bool] | None = None
     models: tuple[str, ...] = ()
-    requires: int | None = None
-    before: None = None
-    after: None = None
 
     def __post_init__(self) -> None:
-        _validate_base_fields(self.before, self.after)
         if not self.url_name and not self.href:
             raise ValueError("Action requires either 'url_name' or 'href'.")
         if self.href:
@@ -149,14 +127,10 @@ class TemplateContribution:
     weight: int = 100
     feature: str = ""
     permissions: tuple[str, ...] = ()
-    visible: Callable[[VisibilityContext], bool] | None = None
+    visible: Callable[[SlotContext], bool] | None = None
     models: tuple[str, ...] = ()
-    requires: int | None = None
-    before: None = None
-    after: None = None
 
     def __post_init__(self) -> None:
-        _validate_base_fields(self.before, self.after)
         if "#" in self.template and django.VERSION < (6, 0):
             raise ValueError(
                 f"Template string {self.template!r} contains '#': "
@@ -174,20 +148,54 @@ class CallableContribution:
     weight: int = 100
     feature: str = ""
     permissions: tuple[str, ...] = ()
-    visible: Callable[[VisibilityContext], bool] | None = None
+    visible: Callable[[SlotContext], bool] | None = None
     models: tuple[str, ...] = ()
-    requires: int | None = None
-    before: None = None
-    after: None = None
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class DataItem:
+    """One host-rendered value returned by a data provider."""
+
+    key: str
+    value: Any
+    weight: int = 100
 
     def __post_init__(self) -> None:
-        _validate_base_fields(self.before, self.after)
+        if not isinstance(self.key, str) or not self.key or self.key.strip() != self.key:
+            raise ValueError("DataItem.key must be non-empty and have no surrounding whitespace.")
 
 
-Contribution = MenuItem | MenuGroup | Action | TemplateContribution | CallableContribution
+@dataclass(frozen=True, slots=True, kw_only=True)
+class DataProviderContribution:
+    """Contributes zero or more typed values that the host template renders."""
+
+    id: str
+    slot: str
+    provide: Callable[[SlotContext], Iterable[DataItem]]
+    weight: int = 100
+    feature: str = ""
+    permissions: tuple[str, ...] = ()
+    visible: Callable[[SlotContext], bool] | None = None
+    models: tuple[str, ...] = ()
+
+
+Contribution = (
+    MenuItem
+    | MenuGroup
+    | Action
+    | TemplateContribution
+    | CallableContribution
+    | DataProviderContribution
+)
 
 ALL_KINDS: frozenset[type] = frozenset(
-    {MenuItem, MenuGroup, Action, TemplateContribution, CallableContribution}
+    {
+        MenuItem,
+        MenuGroup,
+        Action,
+        TemplateContribution,
+        CallableContribution,
+    }
 )
 DATA_KINDS: frozenset[type] = frozenset({MenuItem, MenuGroup, Action})
 RENDER_KINDS: frozenset[type] = frozenset({TemplateContribution, CallableContribution})

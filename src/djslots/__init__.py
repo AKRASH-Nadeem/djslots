@@ -1,32 +1,34 @@
-"""djslots: WordPress-like UI extensibility slots for Django."""
+"""Static UI extension points for modular Django applications."""
 
 from __future__ import annotations
 
-from djslots.conf import API_VERSION
 from djslots.contributions import (
     Action,
     CallableContribution,
+    DataItem,
+    DataProviderContribution,
     MenuGroup,
     MenuItem,
     SlotContext,
     TemplateContribution,
-    VisibilityContext,
 )
+from djslots.data import ResolvedDataItem
 from djslots.declarations import SlotSpec, Stability
 from djslots.registry import RegistryFrozenError, contribute, declare
 
 __all__ = [
-    "API_VERSION",
     "Action",
     "CallableContribution",
+    "DataItem",
+    "DataProviderContribution",
     "MenuGroup",
     "MenuItem",
     "RegistryFrozenError",
+    "ResolvedDataItem",
     "SlotContext",
     "SlotSpec",
     "Stability",
     "TemplateContribution",
-    "VisibilityContext",
     "contribute",
     "declare",
 ]

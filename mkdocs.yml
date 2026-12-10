@@ -1,5 +1,5 @@
 site_name: djslots
-site_description: WordPress-like UI extensibility slots for Django applications.
+site_description: Static UI extension points for modular Django applications.
 site_url: https://akrash-nadeem.github.io/djslots/
 repo_url: https://github.com/AKRASH-Nadeem/djslots
 repo_name: AKRASH-Nadeem/djslots
@@ -24,6 +24,8 @@ nav:
   - Quickstart: quickstart.md
   - Migrating an Existing App: migrating-existing-app.md
   - Recipes: recipes.md
+  - UI extension scenarios: scenarios.md
+  - Example project: example-project.md
   - Comparison: comparison.md
   - Concepts & Lifecycle: concepts.md
   - Slot API: slot-api.md
@@ -31,4 +33,7 @@ nav:
   - Visibility & Failure Isolation: visibility.md
   - Security: security.md
   - Testing & Tooling: testing.md
-  - Versioning & Migration to v1: migration-v1.md
+  - Production Assessment: assessment.md
+  - Implementation Plan: implementation-plan.md
+  - Documentation & Example Plan: documentation-examples-plan.md
+  - Early-stage API policy: migration-v1.md

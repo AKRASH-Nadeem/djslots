@@ -10,4 +10,5 @@ app_name = "billing"
 
 urlpatterns = [
     path("", views.invoice_list, name="invoices"),
+    path("reconcile/", views.reconcile, name="reconcile"),
 ]

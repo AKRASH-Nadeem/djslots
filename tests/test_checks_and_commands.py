@@ -40,13 +40,12 @@ def test_system_checks_errors_and_warnings() -> None:
                 template="tests/contrib.html",
             ),
             # E003: missing template, E005: wrong kind, E006: bad perm,
-            # E007: bad id prefix, E011: requires > API_VERSION
+            # E007: bad id prefix
             TemplateContribution(
                 id="unknownapp.bad",
                 slot="tests.only.actions",
                 template="tests/missing_template.html",
                 permissions=("invalid_perm_format",),
-                requires=999,
             ),
             # E004: bad url_name
             Action(
@@ -78,7 +77,6 @@ def test_system_checks_errors_and_warnings() -> None:
     assert "djslots.E006" in ids
     assert "djslots.E007" in ids
     assert "djslots.E008" in ids
-    assert "djslots.E011" in ids
     assert "djslots.W050" in ids
 
 

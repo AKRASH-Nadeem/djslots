@@ -194,7 +194,7 @@ def render_slot_prod(context: Context, name: str, **kwargs: Any) -> str:
 
     out: list[str] = []
     for c in contributions:
-        if not isinstance(c, (TemplateContribution, CallableContribution)):
+        if not isinstance(c, TemplateContribution | CallableContribution):
             continue
         if not is_visible(c, ctx):
             continue
@@ -269,7 +269,7 @@ def render_slot_debug(context: Context, name: str, **kwargs: Any) -> str:
 
     contributions = registry._snapshot.by_slot.get(name, ())
     renderable = [
-        c for c in contributions if isinstance(c, (TemplateContribution, CallableContribution))
+        c for c in contributions if isinstance(c, TemplateContribution | CallableContribution)
     ]
     ctx = SlotContext(request=request, kwargs=kwargs, template_context=context)
 

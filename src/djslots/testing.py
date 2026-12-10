@@ -18,26 +18,14 @@ from djslots.contributions import Contribution, SlotContext
 from djslots.declarations import SlotSpec
 from djslots.render import render_slot_debug, render_slot_prod
 
-_TESTING = False
-
-
-def enable_testing_mode() -> None:
-    """Allow override_snapshot even when DEBUG=False inside a test runner."""
-    global _TESTING
-    _TESTING = True
-
 
 @contextmanager
 def override_snapshot(snapshot: registry.Snapshot) -> Iterator[registry.Snapshot]:
     """Temporarily swap the frozen registry snapshot (tests only)."""
-    if not getattr(settings, "DEBUG", False) and not _TESTING:
-        # Also allow if running under pytest
-        import sys
+    import sys
 
-        if "pytest" not in sys.modules:
-            raise RuntimeError(
-                "override_snapshot() is only permitted when DEBUG=True or during tests."
-            )
+    if not getattr(settings, "DEBUG", False) and "pytest" not in sys.modules:
+        raise RuntimeError("override_snapshot() is only permitted when DEBUG=True or during tests.")
     previous = registry.set_snapshot(snapshot)
     try:
         yield snapshot

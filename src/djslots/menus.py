@@ -109,7 +109,7 @@ def build_slot_items(slot_name: str, ctx: SlotContext) -> list[ResolvedItem]:
 
     items: list[ResolvedItem] = []
     for c in contributions:
-        if not isinstance(c, (MenuItem, Action)):
+        if not isinstance(c, MenuItem | Action):
             continue
         if not is_visible(c, ctx):
             continue

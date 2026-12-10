@@ -30,7 +30,6 @@ class RequestSlotsState:
 
     __slots__ = (
         "debug_events",
-        "feature_memo",
         "n_plus_one_warned",
         "overlay_script_injected",
         "perm_memo",
@@ -39,7 +38,6 @@ class RequestSlotsState:
 
     def __init__(self) -> None:
         self.perm_memo: dict[str, bool] = {}
-        self.feature_memo: dict[str, bool] = {}
         self.render_counts: dict[str, int] = {}
         self.n_plus_one_warned: set[str] = set()
         self.overlay_script_injected: bool = False
@@ -69,12 +67,12 @@ def _check_models(contribution: Contribution, ctx: SlotContext) -> bool:
 def _get_user_perm_cache(user: Any) -> set[str] | frozenset[str] | None:
     """Return Django's native _perm_cache set if already populated on user or _wrapped."""
     cached = getattr(user, "_perm_cache", None)
-    if isinstance(cached, (set, frozenset)):
+    if isinstance(cached, set | frozenset):
         return cached
     wrapped = getattr(user, "_wrapped", None)
     if wrapped is not None:
         cached = getattr(wrapped, "_perm_cache", None)
-        if isinstance(cached, (set, frozenset)):
+        if isinstance(cached, set | frozenset):
             return cached
     return None
 
@@ -82,23 +80,21 @@ def _get_user_perm_cache(user: Any) -> set[str] | frozenset[str] | None:
 def _check_feature(contribution: Contribution, ctx: SlotContext) -> bool:
     if not contribution.feature or conf.FEATURE_CHECKER is None:
         return True
-    memo = get_request_state(ctx.request).feature_memo
-    enabled = memo.get(contribution.feature)
-    if enabled is None:
-        enabled = bool(conf.FEATURE_CHECKER(contribution.feature, ctx))
-        memo[contribution.feature] = enabled
-    return enabled
+    # Custom checkers receive the full slot context and may make object-specific
+    # decisions. Such results cannot safely be memoized by feature name alone.
+    return bool(conf.FEATURE_CHECKER(contribution.feature, ctx))
 
 
 def _check_single_perm(user: Any, perm: str, ctx: SlotContext, perm_memo: dict[str, bool]) -> bool:
+    # A custom checker may inspect ctx.kwargs (for example, tenant/object policy),
+    # so its answer is specific to this contribution context.
+    if conf.PERMISSION_CHECKER is not None:
+        return bool(conf.PERMISSION_CHECKER(user, perm, ctx))
     allowed = perm_memo.get(perm)
     if allowed is not None:
         return allowed
-    if conf.PERMISSION_CHECKER is not None:
-        allowed = bool(conf.PERMISSION_CHECKER(user, perm, ctx))
-    else:
-        cached = _get_user_perm_cache(user)
-        allowed = perm in cached if cached is not None else bool(user.has_perm(perm))
+    cached = _get_user_perm_cache(user)
+    allowed = perm in cached if cached is not None else bool(user.has_perm(perm))
     perm_memo[perm] = allowed
     return allowed
 
