@@ -65,6 +65,8 @@ contribute(
 - **Runtime user-configurable dashboards** stored in a database: `djslots` is intentionally static-per-boot (`INSTALLED_APPS`).
 - **Pre-styled UI kits / admin replacements:** `djslots` ships zero CSS. Compare with Django template overrides, `django-admin` customization, or component libraries like `django-components` / `cotton` when you want reusable UI widgets rather than cross-app extension points.
 
+See the [comparison with Django Template Partials and other alternatives](docs/comparison.md).
+
 ---
 
 ## Installation

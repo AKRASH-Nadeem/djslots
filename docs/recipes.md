@@ -150,3 +150,32 @@ contribute(
     )
 )
 ```
+
+## 6. Use a Django 6.0 Template Partial as a Contribution
+
+Define a named fragment in `billing/templates/billing/account.html`.
+
+```django
+{% partialdef account_summary %}
+  <p>Account {{ account_name }}</p>
+{% endpartialdef %}
+```
+
+If the host declares the `crm.customer.detail.sidebar` slot, register the
+fragment from `billing/ui.py`. The partial renders with the slot's template
+context, including `account_name` when the host supplies it.
+
+```python
+from djslots import TemplateContribution, contribute
+
+contribute(
+    TemplateContribution(
+        id="billing.account_summary",
+        slot="crm.customer.detail.sidebar",
+        template="billing/account.html#account_summary",
+    )
+)
+```
+
+This recipe requires Django 6.0 or later. With Django 5.2, put the same
+fragment in its own template file and use that filename as `template`.
