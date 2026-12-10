@@ -19,6 +19,43 @@ contribute(
 )
 ```
 
+### Render a Django Cotton Component in a Slot
+
+Install `django-cotton` in the host project and add `django_cotton` to
+`INSTALLED_APPS`. If you use custom template loaders, follow the
+[Django Cotton configuration guide](https://django-cotton.com/docs/quickstart#custom-configuration).
+
+Define a component in `billing/templates/cotton/account_card.html`.
+
+```django
+<div class="account-card">{{ title }}</div>
+```
+
+Invoke it from a regular Django template at `billing/templates/billing/account_card.html`.
+
+```django
+<c-account-card :title="account_name" />
+```
+
+If the host declares `crm.customer.detail.sidebar`, register the template
+from `billing/ui.py`.
+
+```python
+from djslots import TemplateContribution, contribute
+
+contribute(
+    TemplateContribution(
+        id="billing.account_card",
+        slot="crm.customer.detail.sidebar",
+        template="billing/account_card.html",
+    )
+)
+```
+
+The host supplies `account_name` in the page template context, or the
+contribution can supply it through `context_fn`. Passing it as a component
+attribute works with Cotton's isolated component context as well.
+
 ## 2. Action Toolbar Buttons (`Action` + `{% slot_items %}`)
 
 ```python
