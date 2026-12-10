@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Sequence
+from difflib import get_close_matches
 from pathlib import Path
 from typing import Any
 
@@ -168,10 +169,17 @@ def _check_contribution_fields(
     spec = snap.slots.get(c.slot)
     if spec is not None:
         if type(c) not in spec.kinds:
+            allowed = ", ".join(sorted(kind.__name__ for kind in spec.kinds))
+            hint = (
+                f"Use one of the allowed contribution kinds: {allowed}."
+                if allowed
+                else "This slot accepts no contribution kinds. Choose a compatible slot."
+            )
             messages.append(
                 Error(
                     f"Contribution {c.id!r} of kind {type(c).__name__} is not allowed "
                     f"in slot {spec.name!r}.",
+                    hint=hint,
                     id="djslots.E005",
                     obj=c,
                 )
@@ -202,6 +210,11 @@ def check_djslots(app_configs: Sequence[Any] | None = None, **kwargs: Any) -> li
             Error(
                 "'django.template.context_processors.request' must be enabled in "
                 "DjangoTemplates OPTIONS['context_processors'].",
+                hint=(
+                    "In settings.py, add 'django.template.context_processors.request' "
+                    "to TEMPLATES for the DjangoTemplates backend under "
+                    "OPTIONS['context_processors']."
+                ),
                 id="djslots.E010",
             )
         )
@@ -218,9 +231,11 @@ def check_djslots(app_configs: Sequence[Any] | None = None, **kwargs: Any) -> li
 
     # E001: undeclared slot targets
     for c in snap.undeclared_contributions:
+        matches = get_close_matches(c.slot, snap.canonical_slots, n=1, cutoff=0.7)
         messages.append(
             Error(
                 f"Contribution {c.id!r} targets undeclared slot {c.slot!r}.",
+                hint=f"Did you mean the declared slot {matches[0]!r}?" if matches else None,
                 id="djslots.E001",
                 obj=c,
             )
