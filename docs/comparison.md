@@ -20,4 +20,4 @@
 
 - **Single monolithic app:** Plain `{% include %}` and template inheritance are simpler.
 - **Database-backed runtime dashboards:** `djslots` freezes its registry at `AppConfig.ready()` (static per boot). If end users drag-and-drop widgets stored in DB tables, use a DB-backed layout model.
-- **Reusable UI components:** `djslots` can *render* `django-components` or `django-cotton` templates inside a `TemplateContribution`, so they are complementary rather than mutually exclusive.
+- **Reusable UI components:** `djslots` can render `django-components` or `django-cotton` templates through a `TemplateContribution`. See the [Django Cotton recipe](recipes.md#render-a-django-cotton-component-in-a-slot).
