@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from django.db.models import Count
 from django.urls import reverse
 
+from crm_core.models import Customer
 from djslots import Contribution, SlotContext, contribute
 
 
@@ -17,11 +19,21 @@ def _nav_items(ctx: SlotContext) -> list[dict[str, object]]:
     ]
 
 
-def _kpi_batch(_ctx: SlotContext) -> list[dict[str, object]]:
+def _kpi_batch(ctx: SlotContext) -> list[dict[str, object]]:
+    rows = Customer.objects.values("status").annotate(total=Count("id"))
+    counts = {row["status"]: row["total"] for row in rows}
+    active_count = counts.get("Active", 0)
+    past_due_count = counts.get("Past Due", 0)
+    total_count = active_count + past_due_count
+    ver_suffix = f" (v{ctx.slot_version})" if ctx.slot_version >= 2 else ""
     return [
-        {"title": "Total Subscribers", "value": "1,248", "subtitle": "+12% MoM"},
-        {"title": "Active Plans", "value": "1,190", "color": "#16a34a"},
-        {"title": "Past Due", "value": "58", "color": "#dc2626"},
+        {
+            "title": f"Total Subscribers{ver_suffix}",
+            "value": str(total_count),
+            "subtitle": "Queried live via ORM Count()",
+        },
+        {"title": "Active Plans", "value": str(active_count), "color": "#16a34a"},
+        {"title": "Past Due", "value": str(past_due_count), "color": "#dc2626"},
     ]
 
 

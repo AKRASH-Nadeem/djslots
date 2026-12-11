@@ -133,6 +133,25 @@ declare(
 )
 declare(
     SlotSpec(
+        name="crm.dashboard.alerts",
+        description="SLA breach alert banner (LIST mode with production empty-state placeholder).",
+        template="crm_core/partials/alert_empty.html",
+        allow_custom_template=False,
+        render_mode=RenderMode.LIST,
+        items_key="alerts",
+        placeholder=[
+            {
+                "title": "All Systems Nominal",
+                "detail": "Zero active SLA breaches (rendered via placeholder_in_prod=True).",
+            }
+        ],
+        placeholder_in_prod=True,
+        stability=Stability.STABLE,
+        since="0.2",
+    )
+)
+declare(
+    SlotSpec(
         name="crm.dashboard.legacy_banner",
         description="Legacy dashboard notice slot (deprecated).",
         template="crm_core/partials/legacy_banner.html",

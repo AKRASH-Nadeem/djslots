@@ -12,10 +12,14 @@ theme:
     - navigation.indexes
     - navigation.top
     - content.code.copy
+    - content.code.annotate
     - content.tabs.link
 
 markdown_extensions:
   - admonition
+  - attr_list
+  - md_in_html
+  - pymdownx.blocks.caption
   - pymdownx.details
   - pymdownx.highlight:
       anchor_linenums: true
@@ -39,6 +43,8 @@ nav:
       - Migrating an existing app: how-to/migrating-existing-app.md
       - Template policies and render modes: how-to/template-policies-and-modes.md
       - Batching and context validation: how-to/batching-and-validation.md
+      - Database queries and performance: how-to/database-queries-and-performance.md
+      - Permissions, features, and visibility: how-to/permissions-features-and-visibility.md
       - Contract versioning and lifecycle: how-to/versioning-and-lifecycle.md
       - Partials, Cotton, Components, and HTMX: how-to/integrations.md
       - Testing and debugging slots: how-to/testing-and-debugging.md

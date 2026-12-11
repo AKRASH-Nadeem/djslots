@@ -13,8 +13,9 @@
     .badge { font-size: 0.75rem; padding: 2px 8px; border-radius: 999px; background: #e0f2fe; color: #0369a1; }
     .badge-deprecated { background: #fef3c7; color: #92400e; }
     .badge-experimental { background: #f3e8ff; color: #6b21a8; }
-    table { width: 100%; border-collapse: collapse; margin-top: 0.75rem; font-size: 0.875rem; }
-    th, td { text-align: left; padding: 0.4rem 0.6rem; border-bottom: 1px solid #f1f5f9; }
+    .table-scroll { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; margin-top: 0.75rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+    th, td { text-align: left; padding: 0.4rem 0.6rem; border-bottom: 1px solid #f1f5f9; white-space: nowrap; }
     th { color: #64748b; font-weight: 600; }
     code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85em; }
   </style>
@@ -48,6 +49,7 @@
     <div class="meta" style="margin: 0.25rem 0 0;">Aliases: <code>{{ slot.aliases }}</code></div>
     {% endif %}
     {% if slot.contributions %}
+    <div class="table-scroll">
     <table>
       <thead>
         <tr>
@@ -78,6 +80,7 @@
         {% endfor %}
       </tbody>
     </table>
+    </div>
     {% else %}
     <p class="meta" style="margin-top: 0.5rem; margin-bottom: 0;">No contributions registered.</p>
     {% endif %}

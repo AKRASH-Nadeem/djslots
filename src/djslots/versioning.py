@@ -13,9 +13,7 @@ _CLAUSE_RE = re.compile(r"^(==|!=|>=|<=|>|<|=)?\s*([1-9]\d*)$")
 def validate_slot_version(value: int) -> int:
     """Validate that a slot contract version is a positive integer (>= 1)."""
     if isinstance(value, bool) or not isinstance(value, int) or value < 1:
-        raise ValueError(
-            f"SlotSpec.version must be a positive integer (>= 1), got {value!r}."
-        )
+        raise ValueError(f"SlotSpec.version must be a positive integer (>= 1), got {value!r}.")
     return value
 
 

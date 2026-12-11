@@ -597,9 +597,7 @@ def test_slot_placeholder_data_and_template_override() -> None:
         conf.reload_conf()
         with override_snapshot(snap_prod):
             req = RequestFactory().get("/")
-            assert "prod-ghost" in render_slot_prod(
-                Context({"request": req}), "tests.enh.ph_prod"
-            )
+            assert "prod-ghost" in render_slot_prod(Context({"request": req}), "tests.enh.ph_prod")
 
     # Template tag {% slot "name" template="..." %} call-site variant override
     spec_tag = SlotSpec(

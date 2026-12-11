@@ -2,14 +2,22 @@
 
 ## Contribution-side batching (`RenderMode.ITEM`)
 
-In `RenderMode.ITEM` (the default), a single `Contribution` can emit multiple rendered elements by returning a `list[dict]` from `context_fn`. `djslots` validates and renders each dictionary independently:
+In `RenderMode.ITEM` (the default), a single `Contribution` can emit multiple rendered elements by returning a `list[dict]` from `context_fn`—including from a **single aggregated ORM query**. `djslots` validates and renders each dictionary independently:
 
 ```python
+from django.db.models import Count
+from crm_core.models import Customer
+from djslots import Contribution, SlotContext, contribute
+
 def _kpi_batch(ctx: SlotContext) -> list[dict[str, object]]:
+    rows = Customer.objects.values("status").annotate(total=Count("id"))  # (1)!
+    counts = {row["status"]: row["total"] for row in rows}
+    active = counts.get("Active", 0)
+    past_due = counts.get("Past Due", 0)
     return [
-        {"title": "Total Subscribers", "value": "1,248", "subtitle": "+12% MoM"},
-        {"title": "Active Plans", "value": "1,190", "color": "#16a34a"},
-        {"title": "Past Due", "value": "58", "color": "#dc2626"},
+        {"title": f"Total Subscribers (v{ctx.slot_version})", "value": str(active + past_due)},
+        {"title": "Active Plans", "value": str(active), "color": "#16a34a"},
+        {"title": "Past Due", "value": str(past_due), "color": "#dc2626"},
     ]
 
 contribute(
@@ -20,8 +28,11 @@ contribute(
     )
 )
 ```
+{ .annotate }
 
-- **Per-item failure isolation:** In `STRICT=False` mode, if one dictionary in the batch fails `validator` or template rendering, only that item is isolated/logged—the remaining items in the batch still render.
+1. Executes **1** SQL `GROUP BY` query to populate 3 independent KPI cards, counted as `q=1` in `/__djslots__/`.
+
+- **Per-item failure isolation:** In `STRICT=False` mode, if one dictionary in the batch fails `validator` or template rendering (such as a missing required key), only that item is isolated/logged—the remaining items in the batch still render, and `/__djslots__/` aggregates the batch's total `duration_ms`, `queries`, and `error`.
 - **Empty list (`[]`):** Returning `[]` renders nothing and does not invoke `validator`.
 
 ## Slot-side per-contribution loops (`RenderMode.LIST`)

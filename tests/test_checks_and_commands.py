@@ -110,8 +110,7 @@ def test_system_checks_errors_and_warnings() -> None:
     hints = {(m.id, m.obj.id): m.hint for m in core_msgs if m.obj and hasattr(m.obj, "id")}
     assert hints["djslots.E001", "testapp.undeclared"] is None
     assert (
-        hints["djslots.E001", "testapp.typo"]
-        == "Did you mean the declared slot 'tests.host.only'?"
+        hints["djslots.E001", "testapp.typo"] == "Did you mean the declared slot 'tests.host.only'?"
     )
     assert "host template 'tests/contrib.html'" in (hints["djslots.E005", "unknownapp.bad"] or "")
     assert "Provide a 'context_fn'" in (hints["djslots.E005", "testapp.list_no_fn"] or "")

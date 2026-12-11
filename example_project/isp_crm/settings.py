@@ -31,6 +31,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "crm_core.middleware.DemoPersonaMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
 ]
 
@@ -64,6 +65,7 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 DJSLOTS = {
     "STRICT": False,  # Demonstrate failure isolation with monitoring's broken widget
     "DEBUG_OVERLAY": True,
+    "FEATURE_CHECKER": "crm_core.middleware.is_feature_enabled",
 }
 
 # Toggle to demonstrate failure isolation in the monitoring plugin

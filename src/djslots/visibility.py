@@ -23,6 +23,7 @@ class DebugRenderEvent:
     duration_ms: float = 0.0
     queries: int = 0
     error: str = ""
+    render_seq: int = 0
 
 
 class RequestSlotsState:

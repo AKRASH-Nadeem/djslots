@@ -60,7 +60,7 @@ contribute(
 )
 ```
 
-![ISP CRM Demo with djslots DEBUG overlay](docs/assets/demo-overlay.png)
+![ISP CRM Demo walkthrough with djslots DEBUG overlay and inspector](docs/assets/demo-overlay.gif)
 
 ---
 

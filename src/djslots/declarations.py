@@ -17,9 +17,7 @@ SLOT_NAME_RE = re.compile(r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){2,}$")
 
 ContextValidator = Callable[[dict[str, Any]], None] | Callable[[list[dict[str, Any]]], None]
 PlaceholderData = (
-    dict[str, Any]
-    | list[dict[str, Any]]
-    | Callable[[Any], dict[str, Any] | list[dict[str, Any]]]
+    dict[str, Any] | list[dict[str, Any]] | Callable[[Any], dict[str, Any] | list[dict[str, Any]]]
 )
 
 
@@ -130,9 +128,7 @@ class SlotSpec:
                     f"SlotSpec {self.name!r} cannot list its own canonical name as an alias."
                 )
             if alias in seen_aliases:
-                raise ValueError(
-                    f"SlotSpec {self.name!r} has duplicate alias {alias!r}."
-                )
+                raise ValueError(f"SlotSpec {self.name!r} has duplicate alias {alias!r}.")
             seen_aliases.add(alias)
         object.__setattr__(self, "aliases", normalized_aliases)
 

@@ -42,7 +42,7 @@ urlpatterns = [
 ```
 
 - Returns HTTP `404` when `settings.DEBUG` is `False`.
-- Displays declared slot counts, contract versions, render modes, lifecycle badges, deprecation metadata, aliases, and recent `DEBUG` render timings/query counts/errors.
+- Displays declared slot counts, contract versions, render modes, lifecycle badges, deprecation metadata, aliases, and per-contribution `Template`, `Version`, `Permissions`, `Last ms` (including `context_fn` + template render), `Queries` (aggregated across batch items via `render_seq`), and `Status` (`visible`, `hidden (REASON)`, or `error: ...`).
 
 ## Query-string & cookie overlay (`?slots=1` / `?slots=0`)
 

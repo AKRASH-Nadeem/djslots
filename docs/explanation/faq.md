@@ -26,6 +26,10 @@ Requiring a non-empty `SlotSpec.template` guarantees every slot has a valid fall
 
 They solve orthogonal problems: `django-cotton` and `django-components` help you build reusable UI components, while `djslots` decides *which* installed apps render into a host page's extension points. A `Contribution` template can render any `<c-... />` or `{% component %}` tag.
 
+## Can `context_fn` execute Django ORM database queries?
+
+Yes. `context_fn` runs inside the active request cycle and can execute read-only ORM queries (`SELECT`, `.count()`, `.aggregate()`, `list(...)`). Evaluate QuerySets eagerly inside `context_fn` rather than returning lazy QuerySets to templates so `djslots` can count queries accurately in `_QueryCounter` and isolate `DatabaseError` inside the failure boundary. On PostgreSQL inside `transaction.atomic()`, wrap fallible queries in an inner `with transaction.atomic():` savepoint. For row-level slots inside a `{% for %}` loop, prefetch data in the host view so contributions run **0 queries** per row.
+
 ## What happens when a contribution raises an exception or exceeds query budgets?
 
 In `STRICT=False` (the default when `DEBUG=False`), exceptions in `context_fn`, `SlotSpec.validator`, or template rendering are caught inside the per-item/per-contribution boundary, logged, emitted on `contribution_failed`, and degraded gracefully—keeping the rest of the page and sibling contributions intact. Use `assert_contribution_contract(..., max_queries=0)` in tests to catch lazy queries early.

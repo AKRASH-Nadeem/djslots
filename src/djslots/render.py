@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 import logging
 import time
 from collections import deque
@@ -28,6 +29,7 @@ logger = logging.getLogger("djslots")
 
 # DEBUG-only ring buffer of recent renders for the /__djslots__/ inspector.
 _DEBUG_RING_BUFFER: deque[DebugRenderEvent] = deque(maxlen=200)
+_RENDER_SEQ_COUNTER = itertools.count(1)
 
 
 def get_debug_events() -> list[DebugRenderEvent]:
@@ -141,9 +143,7 @@ def _check_version_and_resolve_template(
         )
 
     effective_template = (
-        contribution.template
-        or template_override
-        or (spec.template if spec is not None else "")
+        contribution.template or template_override or (spec.template if spec is not None else "")
     )
     if not effective_template:
         raise ValueError(
@@ -177,22 +177,43 @@ def _render_item_mode_contribution(
     measure_debug: bool,
 ) -> list[tuple[str, float, int, str]]:
     """Render one ITEM-mode contribution. Returns list of (html, ms, queries, err)."""
-    try:
-        tpl = _check_version_and_resolve_template(
-            contribution, spec, slot_name, template_override=template_override
-        )
-        raw = contribution.context_fn(ctx) if contribution.context_fn is not None else {}
-        items = _normalize_item_batch(raw, contribution)
-    except Exception as exc:
-        html, err = _handle_failure(contribution, ctx, slot_name, exc)
-        return [(html, 0.0, 0, err)] if (html or err) else []
+    preflight_ms = 0.0
+    preflight_queries = 0
+    if measure_debug:
+        preflight_counter = _QueryCounter()
+        t_preflight = time.perf_counter()
+        try:
+            with connection.execute_wrapper(preflight_counter):
+                tpl = _check_version_and_resolve_template(
+                    contribution, spec, slot_name, template_override=template_override
+                )
+                raw = contribution.context_fn(ctx) if contribution.context_fn is not None else {}
+                items = _normalize_item_batch(raw, contribution)
+            preflight_ms = (time.perf_counter() - t_preflight) * 1000.0
+            preflight_queries = preflight_counter.count
+        except Exception as exc:
+            preflight_ms = (time.perf_counter() - t_preflight) * 1000.0
+            html, err = _handle_failure(contribution, ctx, slot_name, exc)
+            return [(html, preflight_ms, preflight_counter.count, err)] if (html or err) else []
+    else:
+        try:
+            tpl = _check_version_and_resolve_template(
+                contribution, spec, slot_name, template_override=template_override
+            )
+            raw = contribution.context_fn(ctx) if contribution.context_fn is not None else {}
+            items = _normalize_item_batch(raw, contribution)
+        except Exception as exc:
+            html, err = _handle_failure(contribution, ctx, slot_name, exc)
+            return [(html, 0.0, 0, err)] if (html or err) else []
 
     if not items:
         return []
 
     validator = spec.validator if spec is not None else None
     results: list[tuple[str, float, int, str]] = []
-    for item in items:
+    for idx, item in enumerate(items):
+        extra_ms = preflight_ms if idx == 0 else 0.0
+        extra_q = preflight_queries if idx == 0 else 0
         if measure_debug:
             counter = _QueryCounter()
             t0 = time.perf_counter()
@@ -207,12 +228,12 @@ def _render_item_mode_contribution(
                         validator(item)  # type: ignore[arg-type]
                     with template_context.push({**item, "slot_ctx": ctx, "is_placeholder": False}):
                         rendered = str(tpl.render(template_context))
-                duration_ms = (time.perf_counter() - t0) * 1000.0
-                results.append((rendered, duration_ms, counter.count, ""))
+                duration_ms = (time.perf_counter() - t0) * 1000.0 + extra_ms
+                results.append((rendered, duration_ms, counter.count + extra_q, ""))
             except Exception as exc:
-                duration_ms = (time.perf_counter() - t0) * 1000.0
+                duration_ms = (time.perf_counter() - t0) * 1000.0 + extra_ms
                 html, err = _handle_failure(contribution, ctx, slot_name, exc)
-                results.append((html, duration_ms, counter.count, err))
+                results.append((html, duration_ms, counter.count + extra_q, err))
         else:
             try:
                 if not isinstance(item, dict):
@@ -611,7 +632,7 @@ def render_slot_debug(context: Context, name: str, **kwargs: Any) -> str:
             for box in boxes:
                 rendered_parts.append(
                     f'<!--djslots:c id="{c.id}" w={c.weight} ms={duration_ms:.2f} '
-                    f'q={counter.count}-->{box}<!--djslots:/c-->'
+                    f"q={counter.count}-->{box}<!--djslots:/c-->"
                 )
         if aggregated:
             counter = _QueryCounter()
@@ -626,7 +647,7 @@ def render_slot_debug(context: Context, name: str, **kwargs: Any) -> str:
                 duration_ms = (time.perf_counter() - t0) * 1000.0
                 rendered_parts.append(
                     f'<!--djslots:c mode="aggregate" items={len(aggregated)} '
-                    f'ms={duration_ms:.2f} q={counter.count}-->'
+                    f"ms={duration_ms:.2f} q={counter.count}-->"
                     f"{agg_html}"
                     "<!--djslots:/c-->"
                 )
@@ -699,6 +720,7 @@ def render_slot_debug(context: Context, name: str, **kwargs: Any) -> str:
                 continue
             visible_count += 1
             visible_ids.append(c.id)
+            seq = next(_RENDER_SEQ_COUNTER)
             for html, duration_ms, qcount, err in item_results:
                 _DEBUG_RING_BUFFER.append(
                     DebugRenderEvent(
@@ -710,6 +732,7 @@ def render_slot_debug(context: Context, name: str, **kwargs: Any) -> str:
                         duration_ms=duration_ms,
                         queries=qcount,
                         error=err,
+                        render_seq=seq,
                     )
                 )
                 rendered_parts.append(
@@ -747,7 +770,7 @@ def render_slot_debug(context: Context, name: str, **kwargs: Any) -> str:
     )
     start_comment = (
         f'<!--djslots:start name="{escape(name, quote=True)}" visible={visible_count} '
-        f'registered={len(contributions)} empty={1 if is_empty else 0} '
+        f"registered={len(contributions)} empty={1 if is_empty else 0} "
         f'mode="{mode_val}" version={version_val} stability="{effective_stability}"'
         f'{replacement_attr} ids="{escape(ids_attr, quote=True)}"-->'
     )

@@ -652,3 +652,49 @@ def test_experimental_opt_in_w030_and_overlay_attrs() -> None:
             html = render_slot_debug(Context({"request": req_exp}), "tests.exp.widget")
     assert 'version=3 stability="experimental"' in html
     conf.reload_conf()
+
+
+@pytest.mark.django_db
+def test_item_mode_context_fn_query_telemetry_and_inspector_batch_aggregation() -> None:
+    from django.contrib.auth.models import User
+    from django.test import Client
+
+    from djslots.render import clear_debug_events
+
+    clear_debug_events()
+
+    def query_batch(_ctx: SlotContext) -> list[dict[str, Any]]:
+        count = User.objects.count()
+        return [
+            {"extra_var": f"users={count}"},
+            {"extra_var": 123},  # fails validator on item 2
+            {"extra_var": "tail"},
+        ]
+
+    spec = SlotSpec(
+        name="tests.telemetry.batch",
+        description="Telemetry batch",
+        template="tests/contrib.html",
+        allow_custom_template=False,
+        validator=_item_validator,
+    )
+    contrib = Contribution(
+        id="testapp.qbatch",
+        slot="tests.telemetry.batch",
+        context_fn=query_batch,
+    )
+    snap = build_snapshot(slots=[spec], contributions=[contrib])
+
+    req = RequestFactory().get("/")
+    with override_settings(DEBUG=True, DJSLOTS={"DEBUG_OVERLAY": True, "STRICT": False}):
+        conf.reload_conf()
+        with override_snapshot(snap):
+            html = render_slot_debug(Context({"request": req}), "tests.telemetry.batch")
+            assert "q=1" in html
+            resp = Client().get("/__djslots__/")
+            assert resp.status_code == 200
+            body = resp.content.decode()
+            assert "error: ValueError: extra_var must be a string" in body
+            assert "<td>1</td>" in body
+    clear_debug_events()
+    conf.reload_conf()

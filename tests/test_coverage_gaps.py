@@ -36,12 +36,8 @@ def test_registry_builder_edges() -> None:
     # Identical duplicate spec is idempotent (not added to duplicate_slots)
     builder.add_slot(spec)
 
-    c1 = Contribution(
-        id="testapp.dup", slot="tests.edge.slot", template="tests/contrib.html"
-    )
-    c2 = Contribution(
-        id="testapp.dup", slot="tests.edge.slot", template="tests/contrib.html"
-    )
+    c1 = Contribution(id="testapp.dup", slot="tests.edge.slot", template="tests/contrib.html")
+    c2 = Contribution(id="testapp.dup", slot="tests.edge.slot", template="tests/contrib.html")
     builder.add_contribution(c1)
     builder.add_contribution(c2)
 
@@ -189,9 +185,7 @@ def test_commands_text_and_json_formats() -> None:
     snap = build_snapshot(
         slots=[SlotSpec(name="tests.page.main", description="Main", template="tests/contrib.html")],
         contributions=[
-            Contribution(
-                id="testapp.g", slot="tests.page.main", template="tests/contrib.html"
-            ),
+            Contribution(id="testapp.g", slot="tests.page.main", template="tests/contrib.html"),
         ],
     )
     with override_snapshot(snap):
