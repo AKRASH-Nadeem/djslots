@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "djslots"
-version = "0.1.0.post2"
+version = "0.2.0"
 description = "WordPress-like UI extensibility slots for Django applications."
 readme = "README.md"
 license = "MIT"
