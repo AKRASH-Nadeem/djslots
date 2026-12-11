@@ -6,7 +6,7 @@ import logging
 from typing import Any
 
 import pytest
-from django.template import Context
+from django.template import Context, Template
 from django.test import RequestFactory, override_settings
 from hypothesis import given
 from hypothesis import strategies as st
@@ -529,8 +529,12 @@ def test_multi_version_plugin_adapts_via_ctx_slot_version() -> None:
 
     with override_settings(DEBUG=True, DJSLOTS={"STRICT": True}):
         conf.reload_conf()
-        with override_snapshot(snap_v3), pytest.raises(ValueError, match="version constraint"):
-            render_slot("tests.ver.slot")
+        with override_snapshot(snap_v3):
+            # v3 slot has no matching contributions (contrib is pinned to >=1, <=2)
+            out = render_slot("tests.ver.slot")
+            assert "visible=0" in out and "empty=1" in out
+            with pytest.raises(ValueError, match="no declared version"):
+                render_slot("tests.ver.slot", version=99)
 
     conf.reload_conf()
 
@@ -698,3 +702,142 @@ def test_item_mode_context_fn_query_telemetry_and_inspector_batch_aggregation() 
             assert "<td>1</td>" in body
     clear_debug_events()
     conf.reload_conf()
+
+
+def test_concurrent_slot_versions_render_and_isolate() -> None:
+    def val_v1(ctx: dict[str, Any]) -> None:
+        if "v1_key" not in ctx:
+            raise ValueError("missing v1_key")
+
+    def val_v2(ctx: dict[str, Any]) -> None:
+        if "v2_key" not in ctx:
+            raise ValueError("missing v2_key")
+
+    spec_v1 = SlotSpec(
+        name="tests.gradual.slot",
+        description="Gradual v1",
+        template="tests/contrib.html",
+        version=1,
+        validator=val_v1,
+    )
+    spec_v2 = SlotSpec(
+        name="tests.gradual.slot",
+        description="Gradual v2",
+        template="tests/contrib.html",
+        version=2,
+        validator=val_v2,
+    )
+    spec_v3_exp = SlotSpec(
+        name="tests.gradual.slot",
+        description="Gradual v3 experimental",
+        template="tests/contrib.html",
+        version=3,
+        stability=Stability.EXPERIMENTAL,
+    )
+
+    c_v1 = Contribution(
+        id="testapp.only_v1",
+        slot="tests.gradual.slot",
+        version=1,
+        context_fn=lambda _ctx: {"v1_key": "ok", "extra_var": "ONLY_V1"},
+    )
+    c_v2 = Contribution(
+        id="testapp.only_v2",
+        slot="tests.gradual.slot",
+        version=2,
+        context_fn=lambda _ctx: {"v2_key": "ok", "extra_var": "ONLY_V2"},
+    )
+    c_both = Contribution(
+        id="testapp.both_v1_v2",
+        slot="tests.gradual.slot",
+        version=">=1, <=2",
+        context_fn=lambda ctx: (
+            {"v1_key": "ok", "extra_var": "BOTH_V1"}
+            if ctx.slot_version == 1
+            else {"v2_key": "ok", "extra_var": f"BOTH_V{ctx.slot_version}"}
+        ),
+    )
+
+    snap = build_snapshot(
+        slots=[spec_v1, spec_v2, spec_v3_exp],
+        contributions=[c_v1, c_v2, c_both],
+    )
+
+    # Default version picks highest STABLE (v2), ignoring v3 EXPERIMENTAL
+    assert snap.default_versions["tests.gradual.slot"] == 2
+
+    with override_snapshot(snap):
+        msgs = check_djslots()
+        assert not [m for m in msgs if m.id in {"djslots.E008", "djslots.E011", "djslots.W030"}]
+
+    req = RequestFactory().get("/")
+    tpl = Template(
+        "{% load djslots %}"
+        "V1:[{% slot 'tests.gradual.slot' version=1 %}]"
+        "V2:[{% slot 'tests.gradual.slot' version=2 %}]"
+        "DEF:[{% slot 'tests.gradual.slot' %}]"
+    )
+    with override_settings(DEBUG=False, DJSLOTS={"STRICT": True}):
+        conf.reload_conf()
+        with override_snapshot(snap):
+            rendered = tpl.render(Context({"request": req}))
+            assert "ONLY_V1" in rendered.split("V2:")[0]
+            assert "BOTH_V1" in rendered.split("V2:")[0]
+            assert "ONLY_V2" not in rendered.split("V2:")[0]
+
+            v2_part = rendered.split("V2:")[1].split("DEF:")[0]
+            assert "ONLY_V2" in v2_part
+            assert "BOTH_V2" in v2_part
+            assert "ONLY_V1" not in v2_part
+
+            def_part = rendered.split("DEF:")[1]
+            assert def_part == v2_part
+
+            with pytest.raises(ValueError, match="no declared version 99"):
+                render_slot("tests.gradual.slot", version=99)
+
+    with override_settings(DEBUG=False, DJSLOTS={"STRICT": False}):
+        conf.reload_conf()
+        with override_snapshot(snap):
+            assert render_slot("tests.gradual.slot", version=99) == ""
+    conf.reload_conf()
+
+
+def test_shared_aliases_across_slot_versions_and_e005_per_version() -> None:
+    spec_v1 = SlotSpec(
+        name="tests.multi.alias",
+        description="Alias v1",
+        template="tests/contrib.html",
+        version=1,
+        allow_custom_template=True,
+        aliases=("tests.multi.old",),
+    )
+    spec_v2 = SlotSpec(
+        name="tests.multi.alias",
+        description="Alias v2",
+        template="tests/contrib.html",
+        version=2,
+        allow_custom_template=False,
+        aliases=("tests.multi.old",),
+    )
+    c_v1_custom = Contribution(
+        id="testapp.v1_custom",
+        slot="tests.multi.alias",
+        template="tests/contrib.html",
+        version=1,
+    )
+    c_v2_custom = Contribution(
+        id="testapp.v2_custom",
+        slot="tests.multi.alias",
+        template="tests/contrib.html",
+        version=2,
+    )
+    snap = build_snapshot(slots=[spec_v1, spec_v2], contributions=[c_v1_custom, c_v2_custom])
+    assert not snap.alias_collisions
+    assert not snap.duplicate_slots
+
+    with override_snapshot(snap):
+        msgs = check_djslots()
+    e005_msgs = [m for m in msgs if m.id == "djslots.E005"]
+    assert len(e005_msgs) == 1
+    assert e005_msgs[0].obj is c_v2_custom

@@ -17,12 +17,15 @@ from djslots import conf, registry
 from djslots.contributions import Contribution, SlotContext
 from djslots.declarations import RenderMode, SlotSpec
 from djslots.render import (
+    _check_aggregate_contract,
     _check_version_and_resolve_template,
     _execute_list_render,
     _normalize_item_batch,
+    _validate_item_dict,
     render_slot_debug,
     render_slot_prod,
 )
+from djslots.versioning import version_matches
 
 _TESTING = False
 
@@ -109,17 +112,39 @@ def assert_no_lazy_queries(using: str = "default", max_queries: int = 0) -> Iter
         )
 
 
+def _resolve_contract_spec(
+    contribution: Contribution,
+    spec: SlotSpec | None,
+    version: int | None,
+) -> SlotSpec | None:
+    if spec is not None:
+        return spec
+    snap = registry._snapshot
+    if version is not None:
+        return snap.get_spec(contribution.slot, version=version)
+    if contribution.version is not None:
+        matching = [
+            s
+            for s in snap.versions_for(contribution.slot)
+            if version_matches(s.version, contribution.version)
+        ]
+        if matching:
+            return matching[-1]
+    return snap.get_spec(contribution.slot)
+
+
 def assert_contribution_contract(
     contribution: Contribution,
     *,
     spec: SlotSpec | None = None,
+    version: int | None = None,
     request: HttpRequest | None = None,
     user: Any = None,
     max_queries: int = 0,
     **kwargs: Any,
 ) -> str:
     """Assert a contribution renders cleanly, read-only, within budget, matching its slot spec."""
-    target_spec = spec if spec is not None else registry._snapshot.slots.get(contribution.slot)
+    target_spec = _resolve_contract_spec(contribution, spec, version)
     req = _make_request(request, user)
     context = Context({"request": req})
     ctx = SlotContext(
@@ -148,39 +173,20 @@ def assert_contribution_contract(
             )
             html = rendered or ""
         elif target_spec is not None and target_spec.render_mode == RenderMode.AGGREGATE:
-            if contribution.version is not None:
-                from djslots.versioning import version_matches
-
-                if not version_matches(target_spec.version, contribution.version):
-                    raise ValueError(
-                        f"Contribution {contribution.id!r} version {contribution.version!r} "
-                        f"does not match slot {target_spec.name!r} version {target_spec.version}."
-                    )
-            if contribution.template:
-                raise ValueError(
-                    f"Contribution {contribution.id!r} cannot specify custom template in "
-                    f"AGGREGATE slot {target_spec.name!r}."
-                )
-            if contribution.context_fn is None:
-                raise ValueError(
-                    f"Contribution {contribution.id!r} in AGGREGATE slot {target_spec.name!r} "
-                    "requires 'context_fn'."
-                )
-            items = _normalize_item_batch(contribution.context_fn(ctx), contribution)
-            for item in items:
-                if not isinstance(item, dict):
-                    raise TypeError(
-                        f"Contribution {contribution.id!r} batch element must be dict, "
-                        f"got {type(item).__name__}."
-                    )
-                if target_spec.validator is not None:
-                    target_spec.validator(item)  # type: ignore[arg-type]
-            if not items:
+            items = _check_aggregate_contract(contribution, target_spec, ctx)
+            validated_items = [
+                _validate_item_dict(item, contribution, target_spec.validator) for item in items
+            ]
+            if not validated_items:
                 html = ""
             else:
                 tpl = get_template(target_spec.template).template  # type: ignore[attr-defined]
                 with context.push(
-                    {target_spec.items_key: items, "slot_ctx": ctx, "is_placeholder": False}
+                    {
+                        target_spec.items_key: validated_items,
+                        "slot_ctx": ctx,
+                        "is_placeholder": False,
+                    }
                 ):
                     html = str(tpl.render(context))
         else:
@@ -188,14 +194,9 @@ def assert_contribution_contract(
             raw = contribution.context_fn(ctx) if contribution.context_fn is not None else {}
             items = _normalize_item_batch(raw, contribution)
             parts: list[str] = []
+            validator = target_spec.validator if target_spec is not None else None
             for item in items:
-                if not isinstance(item, dict):
-                    raise TypeError(
-                        f"Contribution {contribution.id!r} batch element must be dict, "
-                        f"got {type(item).__name__}."
-                    )
-                if target_spec is not None and target_spec.validator is not None:
-                    target_spec.validator(item)  # type: ignore[arg-type]
+                _validate_item_dict(item, contribution, validator)
                 with context.push({**item, "slot_ctx": ctx, "is_placeholder": False}):
                     parts.append(str(tpl.render(context)))
             html = "".join(parts)

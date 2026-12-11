@@ -6,7 +6,6 @@ import functools
 import re
 from dataclasses import dataclass
 
-_INT_TOKEN_RE = re.compile(r"^[1-9]\d*$")
 _CLAUSE_RE = re.compile(r"^(==|!=|>=|<=|>|<|=)?\s*([1-9]\d*)$")
 
 

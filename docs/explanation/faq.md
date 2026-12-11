@@ -33,3 +33,11 @@ Yes. `context_fn` runs inside the active request cycle and can execute read-only
 ## What happens when a contribution raises an exception or exceeds query budgets?
 
 In `STRICT=False` (the default when `DEBUG=False`), exceptions in `context_fn`, `SlotSpec.validator`, or template rendering are caught inside the per-item/per-contribution boundary, logged, emitted on `contribution_failed`, and degraded gracefully—keeping the rest of the page and sibling contributions intact. Use `assert_contribution_contract(..., max_queries=0)` in tests to catch lazy queries early.
+
+## How do multiple versions of the same slot coexist during gradual migration?
+
+Declare multiple `SlotSpec` objects with the same `name` and distinct integer `version` values (for example, `version=1` marked `Stability.DEPRECATED` and `version=2` marked `Stability.STABLE`). Legacy templates pin `{% slot "name" version=1 %}` while migrated pages use `{% slot "name" version=2 %}` (or omit `version` to use the highest `STABLE` version). Plugins can support both simultaneously with `version=">=1, <=2"` and branch on `ctx.slot_version`.
+
+## Should I use `SlotSpec.version` for A/B testing?
+
+No. `SlotSpec.version` is a **boot-time structural compatibility contract** (template variables, `validator`, `render_mode`), whereas A/B testing is a **runtime user-bucketing and conversion-analytics** concern. Keep A/B experiments separate and compose them via `Contribution.feature` + `DJSLOTS["FEATURE_CHECKER"]` (for example, backed by `django-waffle`, `django-experiments`, or PostHog) or `Contribution.visible`.

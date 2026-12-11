@@ -30,6 +30,54 @@ contribute(
 
 If a slot is outside a contribution's `version` constraint, `manage.py check_slots` fails with `djslots.E011`, `STRICT=True` raises `ValueError`, and `STRICT=False` safely skips the contribution in production.
 
+## Supporting multiple concurrent slot versions
+
+You can declare multiple `SlotSpec` versions for the same slot `name` so legacy templates can keep rendering `version=1` while migrated pages adopt `version=2`:
+
+```python
+declare(
+    SlotSpec(
+        name="crm.dashboard.subscriber_cards",
+        description="Subscriber overview KPI cards (v1).",
+        template="crm_core/partials/kpi_card_v1.html",
+        version=1,
+    )
+)
+declare(
+    SlotSpec(
+        name="crm.dashboard.subscriber_cards",
+        description="Subscriber overview KPI cards (v2).",
+        template="crm_core/partials/kpi_card_v2.html",
+        version=2,
+    )
+)
+```
+
+Pin a host template to a specific contract version with `version=...` (omitting `version` resolves to the highest `Stability.STABLE` version, or highest declared version if none are stable):
+
+```django
+{% slot "crm.dashboard.subscriber_cards" version=1 %}
+{% slot "crm.dashboard.subscriber_cards" version=2 %}
+```
+
+### Default version resolution & `RenderMode.AGGREGATE`
+
+- **Default resolution:** When `{% slot "name" %}` omits `version=`, `djslots` selects the **highest `Stability.STABLE` version** (or the highest declared version if none are `STABLE`). Introducing a `v3` marked `Stability.EXPERIMENTAL` will not affect unpinned `v2` host pages or unpinned `Contribution(version=None)` plugins.
+- **`RenderMode.AGGREGATE`:** Because `AGGREGATE` wraps all items in a single host `SlotSpec.template`, a single `{% slot %}` call renders one version at a time—pin `version=...` explicitly at `{% slot %}` during migration.
+
+```mermaid
+flowchart TD
+    Tag["{% slot name version=V %}"] --> Alias["canonical = alias_to_canonical.get(name, name)"]
+    Alias --> Ver{"V provided?"}
+    Ver -->|Yes| Key["key = (canonical, V)"]
+    Ver -->|No| Def["key = (canonical, default_versions[canonical])"]
+    Key --> Lookup["spec = slots.get(key)<br/>contribs = by_slot.get(key, ())"]
+    Def --> Lookup
+    Lookup --> Render["Render with spec.template, spec.validator, and slot_ctx.slot_version = key[1]"]
+```
+
+![Concurrent v1 and v2 slot rendering in ?slots=1 overlay](../assets/demo-overlay-versions.png)
+
 ## Supporting multiple slot versions from one plugin
 
 Use a range on `Contribution.version` and inspect `ctx.slot_version` (or `{{ slot_ctx.slot_version }}` in templates) instead of registering duplicate contributions:

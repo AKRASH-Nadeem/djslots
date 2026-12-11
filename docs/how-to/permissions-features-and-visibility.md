@@ -7,7 +7,7 @@ Every `Contribution` passes through a **4-stage cheapest-first visibility pipeli
 1. **`models=("app_label.model_lower", ...)`** — Checks `ctx.kwargs.get("object")._meta.label_lower` in memory.
 2. **`feature="flag_name"`** — Calls `DJSLOTS["FEATURE_CHECKER"](feature, ctx)` and memoizes the boolean on `request._djslots.feature_memo`.
 3. **`permissions=("app_label.codename", ...)`** — Checks `user._perm_cache` (O(1) fast path when populated), active superuser status, or `DJSLOTS["PERMISSION_CHECKER"]`, memoized on `request._djslots.perm_memo`.
-4. **`visible=lambda ctx: ...`** — Runs custom Python logic against `VisibilityContext` (`SlotContext`).
+4. **`visible=lambda ctx: ...`** — Runs custom Python logic against `SlotContext`.
 
 ## Custom `PERMISSION_CHECKER` and `FEATURE_CHECKER` hooks
 
@@ -23,14 +23,14 @@ DJSLOTS = {
 
 ```python
 # myapp/slots_hooks.py
-from djslots import VisibilityContext
+from djslots import SlotContext
 
-def has_permission(user, perm: str, ctx: VisibilityContext) -> bool:
+def has_permission(user, perm: str, ctx: SlotContext) -> bool:
     # Example: tenant-scoped role check
     tenant = getattr(ctx.request, "tenant", None)
     return user.is_authenticated and user.has_tenant_perm(tenant, perm)
 
-def is_feature_enabled(feature: str, ctx: VisibilityContext) -> bool:
+def is_feature_enabled(feature: str, ctx: SlotContext) -> bool:
     return bool(ctx.request.session.get(feature, True))
 ```
 

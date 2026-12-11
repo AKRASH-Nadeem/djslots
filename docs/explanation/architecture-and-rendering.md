@@ -9,11 +9,11 @@ flowchart LR
     A["conf.reload_conf()"] --> B["autodiscover_modules('slots')"]
     B --> C["autodiscover_modules('ui')"]
     C --> D["RegistryBuilder.freeze()"]
-    D --> E["Immutable Snapshot (by_slot, slots, aliases)"]
+    D --> E["Immutable Snapshot ((name, version) slots & by_slot, default_versions, aliases)"]
 ```
 
 1. **Zero settings overhead on the hot path:** `conf.reload_conf()` resolves `settings.DJSLOTS` into module-level constants once at boot.
-2. **Thread-safe & async-safe:** `Snapshot` stores frozen `MappingProxyType` mappings and pre-sorted tuples (`(weight, id)`). Per-request state (`perm_memo`, `feature_memo`, `render_counts`, `alias_warned`, `overlay_script_injected`) lives on `request._djslots`—no thread-locals.
+2. **Thread-safe & async-safe:** `Snapshot` stores frozen `MappingProxyType` mappings keyed by `(name, version)` and pre-sorted tuples (`(weight, id)`), plus `default_versions` for $O(1)$ unpinned lookups. Per-request state (`perm_memo`, `feature_memo`, `render_counts`, `alias_warned`, `overlay_script_injected`) lives on `request._djslots`—no thread-locals. `DebugRenderEvent.slot_version` tags telemetry per version.
 3. **Immutable after boot:** Calling `declare()` or `contribute()` after `freeze()` raises `RegistryFrozenError`.
 
 ## Request-to-SQL execution & telemetry sequence
@@ -69,11 +69,15 @@ flowchart TD
 
 ```mermaid
 stateDiagram-v2
-    [*] --> EXPERIMENTAL: "Stability.EXPERIMENTAL (W030 without opt-in)"
-    EXPERIMENTAL --> STABLE_v1: "Stability.STABLE (version=1)"
-    STABLE_v1 --> STABLE_v2: "Breaking contract change (version=2, E011 on mismatch)"
-    STABLE_v2 --> DEPRECATED: "Stability.DEPRECATED (W020 + replacement)"
-    DEPRECATED --> [*]: "Removed after grace window"
+    [*] --> EXPERIMENTAL_v1: "Stability.EXPERIMENTAL (version=1, W030 without opt-in)"
+    EXPERIMENTAL_v1 --> STABLE_v1: "Stability.STABLE (version=1)"
+    STABLE_v1 --> CONCURRENT: "Declare version=2 alongside version=1"
+    state CONCURRENT {
+        v1: "version=1 (STABLE or DEPRECATED, W020)"
+        v2: "version=2 (STABLE, default_versions target)"
+        v3: "version=3 (EXPERIMENTAL, opt-in via version=3)"
+    }
+    CONCURRENT --> [*]: "Retire v1 after apps migrate to v2"
 ```
 
 ```mermaid

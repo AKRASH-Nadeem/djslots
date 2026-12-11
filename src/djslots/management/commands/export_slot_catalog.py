@@ -34,8 +34,8 @@ class Command(BaseCommand):
         stable_only: bool = bool(options["stable_only"])
 
         entries: list[dict[str, Any]] = []
-        for slot_name in sorted(snap.canonical_slots):
-            spec = snap.canonical_slots[slot_name]
+        for slot_key in sorted(snap.slots):
+            spec = snap.slots[slot_key]
             if stable_only and spec.stability != Stability.STABLE:
                 continue
             entries.append(

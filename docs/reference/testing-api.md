@@ -14,15 +14,15 @@ Allows `override_snapshot()` in custom test runners when `DEBUG=False`.
 
 ## `render_slot(name, request=None, user=None, **kwargs) -> str`
 
-Renders a slot directly in Python using an optional `HttpRequest` (or `RequestFactory().get("/")`), optional `user` (defaults to `AnonymousUser`), and slot `**kwargs`.
+Renders a slot directly in Python using an optional `HttpRequest` (or `RequestFactory().get("/")`), optional `user` (defaults to `AnonymousUser`), optional `version=<int>` kwarg, and slot `**kwargs`.
 
 ## `assert_no_lazy_queries(using="default", max_queries=0)`
 
 Context manager using `connections[using].execute_wrapper` that raises `AssertionError` if more than `max_queries` SQL statements execute inside the block.
 
-## `assert_contribution_contract(contribution, *, spec=None, request=None, user=None, max_queries=0, **kwargs) -> str`
+## `assert_contribution_contract(contribution, *, spec=None, version=None, request=None, user=None, max_queries=0, **kwargs) -> str`
 
-Validates and renders a single `Contribution` against `spec` (or the active registry's slot) while asserting:
+Validates and renders a single `Contribution` against `spec` (or the active registry's `(contribution.slot, version)`—auto-selecting the highest matching declared version when `version` is omitted and `contribution.version` is set) while asserting:
 
 1. `Contribution.version` matches `spec.version`.
 2. `context_fn`, `spec.validator`, and template rendering succeed for `spec.render_mode`.

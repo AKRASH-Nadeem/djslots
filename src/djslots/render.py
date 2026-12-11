@@ -22,7 +22,7 @@ from djslots import conf, registry
 from djslots.contributions import Contribution, SlotContext
 from djslots.declarations import RenderMode, SlotSpec, Stability
 from djslots.signals import contribution_failed
-from djslots.versioning import version_matches
+from djslots.versioning import validate_slot_version, version_matches
 from djslots.visibility import DebugRenderEvent, explain_visibility, get_request_state, is_visible
 
 logger = logging.getLogger("djslots")
@@ -154,6 +154,46 @@ def _check_version_and_resolve_template(
     return _load_template(effective_template)
 
 
+def _validate_item_dict(
+    item: Any,
+    contribution: Contribution,
+    validator: Any,
+) -> dict[str, Any]:
+    """Validate that an ITEM/AGGREGATE batch element is a dict and passes spec.validator."""
+    if not isinstance(item, dict):
+        raise TypeError(
+            f"Contribution {contribution.id!r} batch element must be dict, "
+            f"got {type(item).__name__}."
+        )
+    if validator is not None:
+        validator(item)
+    return item
+
+
+def _check_aggregate_contract(
+    contribution: Contribution,
+    spec: SlotSpec,
+    ctx: SlotContext,
+) -> list[Any]:
+    """Validate AGGREGATE slot contract and return normalized item batch."""
+    if contribution.version is not None and not version_matches(spec.version, contribution.version):
+        raise ValueError(
+            f"Contribution {contribution.id!r} version constraint {contribution.version!r} "
+            f"does not match slot {spec.name!r} version {spec.version}."
+        )
+    if contribution.template:
+        raise ValueError(
+            f"Contribution {contribution.id!r} cannot specify custom template "
+            f"{contribution.template!r} in AGGREGATE slot {spec.name!r}."
+        )
+    if contribution.context_fn is None:
+        raise ValueError(
+            f"Contribution {contribution.id!r} in AGGREGATE slot {spec.name!r} "
+            "requires 'context_fn'."
+        )
+    return _normalize_item_batch(contribution.context_fn(ctx), contribution)
+
+
 def _normalize_item_batch(raw: Any, contribution: Contribution) -> list[Any]:
     """Normalize a context_fn return value into a list for ITEM/AGGREGATE modes."""
     if isinstance(raw, dict):
@@ -219,13 +259,7 @@ def _render_item_mode_contribution(
             t0 = time.perf_counter()
             try:
                 with connection.execute_wrapper(counter):
-                    if not isinstance(item, dict):
-                        raise TypeError(
-                            f"Contribution {contribution.id!r} batch element must be dict, "
-                            f"got {type(item).__name__}."
-                        )
-                    if validator is not None:
-                        validator(item)  # type: ignore[arg-type]
+                    _validate_item_dict(item, contribution, validator)
                     with template_context.push({**item, "slot_ctx": ctx, "is_placeholder": False}):
                         rendered = str(tpl.render(template_context))
                 duration_ms = (time.perf_counter() - t0) * 1000.0 + extra_ms
@@ -236,13 +270,7 @@ def _render_item_mode_contribution(
                 results.append((html, duration_ms, counter.count + extra_q, err))
         else:
             try:
-                if not isinstance(item, dict):
-                    raise TypeError(
-                        f"Contribution {contribution.id!r} batch element must be dict, "
-                        f"got {type(item).__name__}."
-                    )
-                if validator is not None:
-                    validator(item)  # type: ignore[arg-type]
+                _validate_item_dict(item, contribution, validator)
                 with template_context.push({**item, "slot_ctx": ctx, "is_placeholder": False}):
                     rendered = str(tpl.render(template_context))
                 results.append((rendered, 0.0, 0, ""))
@@ -340,25 +368,7 @@ def _collect_aggregate_items(
 ) -> tuple[list[dict[str, Any]], list[str], str]:
     """Collect and validate items for one contribution in AGGREGATE mode."""
     try:
-        if contribution.version is not None and not version_matches(
-            spec.version, contribution.version
-        ):
-            raise ValueError(
-                f"Contribution {contribution.id!r} version constraint {contribution.version!r} "
-                f"does not match slot {spec.name!r} version {spec.version}."
-            )
-        if contribution.template:
-            raise ValueError(
-                f"Contribution {contribution.id!r} cannot specify custom template "
-                f"{contribution.template!r} in AGGREGATE slot {spec.name!r}."
-            )
-        if contribution.context_fn is None:
-            raise ValueError(
-                f"Contribution {contribution.id!r} in AGGREGATE slot {spec.name!r} "
-                "requires 'context_fn'."
-            )
-        raw = contribution.context_fn(ctx)
-        items = _normalize_item_batch(raw, contribution)
+        items = _check_aggregate_contract(contribution, spec, ctx)
     except Exception as exc:
         html, err = _handle_failure(contribution, ctx, slot_name, exc)
         return [], ([html] if html else []), err
@@ -369,14 +379,7 @@ def _collect_aggregate_items(
     validator = spec.validator
     for item in items:
         try:
-            if not isinstance(item, dict):
-                raise TypeError(
-                    f"Contribution {contribution.id!r} batch element must be dict, "
-                    f"got {type(item).__name__}."
-                )
-            if validator is not None:
-                validator(item)  # type: ignore[arg-type]
-            valid_items.append(item)
+            valid_items.append(_validate_item_dict(item, contribution, validator))
         except Exception as exc:
             html, err = _handle_failure(contribution, ctx, slot_name, exc)
             if html:
@@ -450,12 +453,38 @@ def _is_overlay_active(request: Any) -> bool:
     return slots_param == "1" or cookie_val == "1"
 
 
+def _resolve_slot_for_render(
+    snap: registry.Snapshot,
+    name: str,
+    version_kw: Any,
+) -> tuple[SlotSpec | None, tuple[Contribution, ...], bool]:
+    """Resolve (spec, contributions, version_missing) for a slot tag call."""
+    if version_kw is not None:
+        try:
+            ver = validate_slot_version(version_kw)
+        except ValueError:
+            if conf.STRICT:
+                raise
+            logger.exception("Invalid version %r for slot %r.", version_kw, name)
+            return None, (), True
+        spec = snap.get_spec(name, version=ver)
+        if spec is None:
+            if conf.STRICT:
+                raise ValueError(f"Slot {name!r} has no declared version {ver}.")
+            logger.warning("Slot %r has no declared version %d.", name, ver)
+            return None, (), True
+        return spec, snap.get_contributions(name, version=ver), False
+    return snap.get_spec(name), snap.get_contributions(name), False
+
+
 def render_slot_prod(context: Context, name: str, **kwargs: Any) -> str:
     """Production hot-path slot renderer: zero overlay, zero debug overhead."""
     template_kw: str | None = kwargs.pop("template", None)
+    version_kw: Any = kwargs.pop("version", None)
     snap = registry._snapshot
-    spec = snap.slots.get(name)
-    contributions = snap.by_slot.get(name, ())
+    spec, contributions, version_missing = _resolve_slot_for_render(snap, name, version_kw)
+    if version_missing:
+        return ""
     request = context["request"]
     ctx = SlotContext(
         request=request,
@@ -547,6 +576,7 @@ def render_slot_debug(context: Context, name: str, **kwargs: Any) -> str:
         return render_slot_prod(context, name, **kwargs)
 
     template_kw: str | None = kwargs.pop("template", None)
+    version_kw: Any = kwargs.pop("version", None)
 
     state = get_request_state(request)
     count = state.render_counts.get(name, 0) + 1
@@ -560,7 +590,9 @@ def render_slot_debug(context: Context, name: str, **kwargs: Any) -> str:
         )
 
     snap = registry._snapshot
-    spec = snap.slots.get(name)
+    spec, contributions, version_missing = _resolve_slot_for_render(snap, name, version_kw)
+    if version_missing:
+        return ""
     canonical_name = snap.alias_to_canonical.get(name)
     if canonical_name is not None and name not in state.alias_warned:
         state.alias_warned.add(name)
@@ -582,7 +614,6 @@ def render_slot_debug(context: Context, name: str, **kwargs: Any) -> str:
                     type(val).__name__,
                 )
 
-    contributions = snap.by_slot.get(name, ())
     ctx = SlotContext(
         request=request,
         kwargs=kwargs,
@@ -606,6 +637,7 @@ def render_slot_debug(context: Context, name: str, **kwargs: Any) -> str:
                         weight=c.weight,
                         visible=False,
                         reasons=reasons,
+                        slot_version=ctx.slot_version,
                     )
                 )
                 continue
@@ -626,6 +658,7 @@ def render_slot_debug(context: Context, name: str, **kwargs: Any) -> str:
                     duration_ms=duration_ms,
                     queries=counter.count,
                     error=err,
+                    slot_version=ctx.slot_version,
                 )
             )
             aggregated.extend(items)
@@ -671,6 +704,7 @@ def render_slot_debug(context: Context, name: str, **kwargs: Any) -> str:
                         weight=c.weight,
                         visible=False,
                         reasons=reasons,
+                        slot_version=ctx.slot_version,
                     )
                 )
                 continue
@@ -692,6 +726,7 @@ def render_slot_debug(context: Context, name: str, **kwargs: Any) -> str:
                     duration_ms=duration_ms,
                     queries=qcount,
                     error=err,
+                    slot_version=ctx.slot_version,
                 )
             )
             rendered_parts.append(
@@ -710,6 +745,7 @@ def render_slot_debug(context: Context, name: str, **kwargs: Any) -> str:
                         weight=c.weight,
                         visible=False,
                         reasons=reasons,
+                        slot_version=ctx.slot_version,
                     )
                 )
                 continue
@@ -733,6 +769,7 @@ def render_slot_debug(context: Context, name: str, **kwargs: Any) -> str:
                         queries=qcount,
                         error=err,
                         render_seq=seq,
+                        slot_version=ctx.slot_version,
                     )
                 )
                 rendered_parts.append(

@@ -24,6 +24,7 @@ class DebugRenderEvent:
     queries: int = 0
     error: str = ""
     render_seq: int = 0
+    slot_version: int = 1
 
 
 class RequestSlotsState:

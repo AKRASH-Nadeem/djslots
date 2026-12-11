@@ -108,6 +108,21 @@ declare(
 declare(
     SlotSpec(
         name="crm.dashboard.subscriber_cards",
+        description="Subscriber overview KPI cards (legacy v1 contract).",
+        template="crm_core/partials/kpi_card.html",
+        allow_custom_template=True,
+        render_mode=RenderMode.ITEM,
+        validator=_validate_kpi_card,
+        version=1,
+        stability=Stability.DEPRECATED,
+        deprecated_in="0.2",
+        replacement="crm.dashboard.subscriber_cards (v2)",
+        since="0.1",
+    )
+)
+declare(
+    SlotSpec(
+        name="crm.dashboard.subscriber_cards",
         description="Subscriber overview KPI cards (host-template batch & custom overrides).",
         template="crm_core/partials/kpi_card.html",
         allow_custom_template=True,
@@ -116,6 +131,19 @@ declare(
         version=2,
         stability=Stability.STABLE,
         since="0.1",
+    )
+)
+declare(
+    SlotSpec(
+        name="crm.dashboard.subscriber_cards",
+        description="Subscriber overview KPI cards (experimental v3 preview).",
+        template="crm_core/partials/kpi_card.html",
+        allow_custom_template=True,
+        render_mode=RenderMode.ITEM,
+        validator=_validate_kpi_card,
+        version=3,
+        stability=Stability.EXPERIMENTAL,
+        since="0.2",
     )
 )
 declare(

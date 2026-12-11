@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-12
+
+### Added
+- Concurrent multi-version slot support: multiple `SlotSpec` declarations with the same `name` and distinct integer `version` values can coexist in a single `(name, version)` registry (`Snapshot.slots` and `Snapshot.by_slot`).
+- `Snapshot.default_versions` resolution (selects the highest `Stability.STABLE` version, or highest declared version if none are stable) and lookup helpers (`resolve_key()`, `get_spec()`, `get_contributions()`, `versions_for()`).
+- Call-site version pinning via `{% slot "name" version=... %}` and `render_slot(..., version=...)`, plus `assert_contribution_contract(..., version=...)`.
+- Per-version telemetry (`DebugRenderEvent.slot_version`) and separate `(name, version)` cards/entries in `/__djslots__/`, `list_slots`, and `export_slot_catalog`.
+- Multi-version `crm.dashboard.subscriber_cards` demo (`v1` deprecated, `v2` stable, `v3` experimental) in `example_project`, plus updated Diátaxis documentation, Mermaid diagrams, FAQs on concurrent versioning & A/B testing separation, and refreshed screenshots (`demo-overlay-versions.png`, `demo-overlay.png`, `demo-inspector.png`, `demo-inspector-telemetry.png`).
+
+### Changed
+- Unified `Snapshot.slots` and `Snapshot.by_slot` to use `tuple[str, int]` (`(canonical_name, version)`) keys directly, replacing single-version string keys and `Snapshot.canonical_slots`.
+- Updated `djslots.E005`, `E008`, `E011`, `W020`, `W030`, and `W040` system checks to evaluate per matched `(name, version)` and allow shared `SlotSpec.aliases` across versions of the same canonical slot.
+- Refactored `assert_contribution_contract()` in `djslots.testing` to share `_validate_item_dict()` and `_check_aggregate_contract()` with `djslots.render`.
+
+### Removed
+- Removed the `VisibilityContext` type alias from `djslots` and `djslots.contributions` in favor of `SlotContext`.
+- Removed unused `_INT_TOKEN_RE` dead code from `djslots.versioning`.
+
 ## [0.2.0] - 2026-12-11
 
 ### Added
