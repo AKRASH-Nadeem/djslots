@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-11
+
 ### Added
 - Unified `Contribution` model with host-controlled template resolution (`SlotSpec.template`, `SlotSpec.allow_custom_template`, and `{% slot "name" template="..." %}` call-site variant overrides).
 - Three explicit slot render modes (`RenderMode.ITEM`, `RenderMode.LIST`, `RenderMode.AGGREGATE`) with `SlotSpec.items_key`, `SlotSpec.max_items`, and `SlotSpec.validator` context validation.

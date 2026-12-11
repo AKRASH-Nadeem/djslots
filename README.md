@@ -4,7 +4,7 @@
 [![PyPI version](https://img.shields.io/pypi/v/djslots)](https://pypi.org/project/djslots/)
 [![Python versions](https://img.shields.io/pypi/pyversions/djslots)](https://pypi.org/project/djslots/)
 [![Django versions](https://img.shields.io/badge/django-5.2%20%7C%206.0%20%7C%206.1-0c4b33)](https://www.djangoproject.com/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue)](https://github.com/AKRASH-Nadeem/djslots/blob/main/LICENSE)
 
 **WordPress-like UI extensibility slots for Django applications.**
 
@@ -60,7 +60,7 @@ contribute(
 )
 ```
 
-![ISP CRM Demo walkthrough with djslots DEBUG overlay and inspector](docs/assets/demo-overlay.gif)
+![ISP CRM Demo walkthrough with djslots DEBUG overlay and inspector](https://raw.githubusercontent.com/AKRASH-Nadeem/djslots/main/docs/assets/demo-overlay.gif)
 
 ---
 
@@ -93,14 +93,14 @@ uv add djslots
 
 ## Documentation
 
-The full documentation in [`docs/`](docs/index.md) is organized using the **Diátaxis** framework:
+The full documentation at [akrash-nadeem.github.io/djslots](https://akrash-nadeem.github.io/djslots/) is organized using the **Diátaxis** framework:
 
 | Quadrant | Start Here | Purpose |
 |---|---|---|
-| **Tutorials** | [Your first slot and plugin](docs/tutorials/first-slot-and-plugin.md) | Step-by-step hands-on introduction |
-| **How-To Guides** | [Template policies & render modes](docs/how-to/template-policies-and-modes.md) · [Batching & validation](docs/how-to/batching-and-validation.md) · [Versioning & lifecycle](docs/how-to/versioning-and-lifecycle.md) | Practical recipes for every pattern |
-| **Reference** | [Slot API](docs/reference/slot-api.md) · [Contributions API](docs/reference/contributions-api.md) · [System checks](docs/reference/system-checks.md) | Complete API, operator, and CLI lookup |
-| **Explanation** | [Architecture & rendering](docs/explanation/architecture-and-rendering.md) · [Comparison](docs/explanation/comparison.md) · [FAQ](docs/explanation/faq.md) | Design rationale, security, and trade-offs |
+| **Tutorials** | [Your first slot and plugin](https://akrash-nadeem.github.io/djslots/tutorials/first-slot-and-plugin/) | Step-by-step hands-on introduction |
+| **How-To Guides** | [Template policies & render modes](https://akrash-nadeem.github.io/djslots/how-to/template-policies-and-modes/) · [Batching & validation](https://akrash-nadeem.github.io/djslots/how-to/batching-and-validation/) · [Versioning & lifecycle](https://akrash-nadeem.github.io/djslots/how-to/versioning-and-lifecycle/) | Practical recipes for every pattern |
+| **Reference** | [Slot API](https://akrash-nadeem.github.io/djslots/reference/slot-api/) · [Contributions API](https://akrash-nadeem.github.io/djslots/reference/contributions-api/) · [System checks](https://akrash-nadeem.github.io/djslots/reference/system-checks/) | Complete API, operator, and CLI lookup |
+| **Explanation** | [Architecture & rendering](https://akrash-nadeem.github.io/djslots/explanation/architecture-and-rendering/) · [Comparison](https://akrash-nadeem.github.io/djslots/explanation/comparison/) · [FAQ](https://akrash-nadeem.github.io/djslots/explanation/faq/) | Design rationale, security, and trade-offs |
 
 ---
 
@@ -117,4 +117,4 @@ Append `?slots=1` to any page when `DEBUG=True` to enable the interactive overla
 
 ## Security
 
-`djslots` plugins execute Python inside your Django process and are **not sandboxed**—only install trusted apps in `INSTALLED_APPS`. See [SECURITY.md](SECURITY.md) for details.
+`djslots` plugins execute Python inside your Django process and are **not sandboxed**—only install trusted apps in `INSTALLED_APPS`. See [SECURITY.md](https://github.com/AKRASH-Nadeem/djslots/blob/main/SECURITY.md) for details.
