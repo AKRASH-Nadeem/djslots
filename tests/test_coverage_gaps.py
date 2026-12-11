@@ -62,7 +62,7 @@ def test_registry_builder_edges() -> None:
         b = begin_discovery()
         declare(SlotSpec(name="tests.temp.slot", description="Temp", template="tests/contrib.html"))
         s = finalize_discovery()
-        assert "tests.temp.slot" in s.slots
+        assert ("tests.temp.slot", 1) in s.slots
         assert b.closed is True
     finally:
         reg._builder = prev_builder

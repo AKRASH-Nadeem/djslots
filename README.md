@@ -68,7 +68,7 @@ contribute(
 
 - **Unified `Contribution` & host-controlled templates:** Slots enforce a single host template (`allow_custom_template=False`), allow custom overrides (`allow_custom_template=True`), or switch variants per call site (`{% slot "name" template="..." %}`).
 - **Three explicit render modes:** `ITEM` (single `dict` or contribution-side batch `list[dict]`), `LIST` (per-contribution template loop), and `AGGREGATE` (whole-slot merged menu/toolbar loop).
-- **Context validation & contract versioning:** Host-defined `SlotSpec.validator` functions, positive-integer contract versions (`SlotSpec.version`), and operator-based `Contribution.version` ranges (`">=1, <4, !=2"`) with `ctx.slot_version`.
+- **Context validation & concurrent multi-version slots:** Host-defined `SlotSpec.validator` functions, multiple concurrent `SlotSpec` versions per slot (`{% slot "name" version=1 %}` alongside `version=2`), and operator-based `Contribution.version` ranges (`">=1, <4, !=2"`) with `ctx.slot_version`.
 - **Lifecycle governance & startup checks:** `EXPERIMENTAL` opt-in (`W030`), `DEPRECATED` migration hints (`W020`), alias collision detection (`E008`), and `manage.py check_slots` CI validation.
 - **DEBUG visual overlay & inspector:** Toggle `?slots=1` / `?slots=0` for color-coded slot outlines (stable, experimental, deprecated) and hover popovers, or open `/__djslots__/`.
 

@@ -31,9 +31,11 @@ def test_frozen_snapshot_immutable() -> None:
     with pytest.raises(AttributeError):
         snap.by_slot = {}  # type: ignore[misc]
     with pytest.raises(TypeError):
-        snap.by_slot["x"] = ()  # type: ignore[index]
+        snap.by_slot[("x", 1)] = ()  # type: ignore[index]
     with pytest.raises(TypeError):
-        snap.slots["x"] = SlotSpec(name="a.b.c", description="x", template="tests/contrib.html")  # type: ignore[index]
+        snap.slots[("x", 1)] = SlotSpec(  # type: ignore[index]
+            name="a.b.c", description="x", template="tests/contrib.html"
+        )
 
 
 def test_register_after_freeze_raises() -> None:
@@ -84,8 +86,8 @@ def test_ordering_deterministic(items: list[tuple[int, str]]) -> None:
         slots=[SlotSpec(name="tests.page.main", description="Main", template="tests/contrib.html")],
         contributions=list(reversed(contribs)),
     )
-    ids1 = [c.id for c in snap1.by_slot["tests.page.main"]]
-    ids2 = [c.id for c in snap2.by_slot["tests.page.main"]]
+    ids1 = [c.id for c in snap1.by_slot[("tests.page.main", 1)]]
+    ids2 = [c.id for c in snap2.by_slot[("tests.page.main", 1)]]
     expected = [cid for _w, cid in sorted(items, key=lambda p: (p[0], p[1]))]
     assert ids1 == expected
     assert ids2 == expected
@@ -105,9 +107,11 @@ def test_alias_resolves_and_warns() -> None:
     )
     snap = build_snapshot(slots=[spec], contributions=[contrib])
 
-    # Both canonical and alias point to the exact same tuple
-    assert snap.by_slot["tests.page.main"] is snap.by_slot["tests.page.legacy_main"]
-    assert snap.by_slot["tests.page.main"] == (contrib,)
+    # Both canonical and alias resolve to the exact same tuple
+    assert snap.get_contributions("tests.page.main") is snap.get_contributions(
+        "tests.page.legacy_main"
+    )
+    assert snap.get_contributions("tests.page.main") == (contrib,)
 
     with override_snapshot(snap):
         messages = check_djslots()

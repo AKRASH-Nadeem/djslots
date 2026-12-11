@@ -33,6 +33,7 @@ def test_system_checks_errors_and_warnings() -> None:
                 name="tests.host.only",
                 description="Different spec!",
                 template="tests/contrib.html",
+                version=2,
             ),  # E008
             SlotSpec(
                 name="tests.exp.slot",
@@ -64,7 +65,7 @@ def test_system_checks_errors_and_warnings() -> None:
                 slot="tests.host.onli",
                 template="tests/contrib.html",
             ),
-            # E003: missing template, E005: custom template disallowed, E006: bad perm,
+            # E003: missing template, E006: bad perm,
             # E007: bad id prefix, E011: version mismatch (pinned to 1, slot is 2)
             Contribution(
                 id="unknownapp.bad",
@@ -73,7 +74,14 @@ def test_system_checks_errors_and_warnings() -> None:
                 permissions=("invalid_perm_format",),
                 version=1,
             ),
-            # W040: pushes tests.host.only to 2 > max_contributions=1
+            # E005: custom template disallowed on v2, W040: pushes v2 to 2 > max_contributions=1
+            Contribution(
+                id="testapp.bad_custom_v2",
+                slot="tests.host.only",
+                template="tests/contrib.html",
+                version=2,
+            ),
+            # W040: pushes tests.host.only v2 to 2 > max_contributions=1
             Contribution(
                 id="testapp.valid_host",
                 slot="tests.host.only",
@@ -112,9 +120,11 @@ def test_system_checks_errors_and_warnings() -> None:
     assert (
         hints["djslots.E001", "testapp.typo"] == "Did you mean the declared slot 'tests.host.only'?"
     )
-    assert "host template 'tests/contrib.html'" in (hints["djslots.E005", "unknownapp.bad"] or "")
+    assert "host template 'tests/contrib.html'" in (
+        hints["djslots.E005", "testapp.bad_custom_v2"] or ""
+    )
     assert "Provide a 'context_fn'" in (hints["djslots.E005", "testapp.list_no_fn"] or "")
-    assert "version 2" in (hints["djslots.E011", "unknownapp.bad"] or "")
+    assert "v2" in (hints["djslots.E011", "unknownapp.bad"] or "")
     assert "allow_experimental=True" in (hints["djslots.W030", "testapp.exp_unack"] or "")
 
 

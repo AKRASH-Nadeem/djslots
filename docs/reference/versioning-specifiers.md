@@ -9,9 +9,9 @@
 
 ## Contribution specifiers (`Contribution.version`)
 
-- `None` (default): unpinned—matches any slot version.
-- Positive `int` (e.g. `2`): exact match (`== 2`).
-- `str`: one or more comma-separated clauses matching `^(==|!=|>=|<=|>|<|=)?\s*([1-9]\d*)$`.
+- `None` (default): binds to the slot's default version (highest `Stability.STABLE` version, or highest declared version if none are stable).
+- Positive `int` (e.g. `2`): exact match (`== 2`) against declared `SlotSpec.version`s.
+- `str`: one or more comma-separated clauses matching `^(==|!=|>=|<=|>|<|=)?\s*([1-9]\d*)$`, evaluated against every declared version of the target slot in `RegistryBuilder.freeze()`.
 
 | Operator | Example | Meaning |
 |---|---|---|

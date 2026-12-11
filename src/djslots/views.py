@@ -13,30 +13,33 @@ from djslots.render import get_debug_events
 from djslots.visibility import DebugRenderEvent
 
 
-def _aggregate_latest_events(events: list[DebugRenderEvent]) -> dict[str, DebugRenderEvent]:
-    """Return the latest render pass per contribution_id, aggregating batch items."""
-    latest_seq: dict[str, int] = {}
-    latest_single: dict[str, DebugRenderEvent] = {}
-    grouped: dict[tuple[str, int], list[DebugRenderEvent]] = {}
+def _aggregate_latest_events(
+    events: list[DebugRenderEvent],
+) -> dict[tuple[str, int], DebugRenderEvent]:
+    """Return the latest render pass per (contribution_id, slot_version), aggregating batches."""
+    latest_seq: dict[tuple[str, int], int] = {}
+    latest_single: dict[tuple[str, int], DebugRenderEvent] = {}
+    grouped: dict[tuple[str, int, int], list[DebugRenderEvent]] = {}
 
     for ev in events:
-        latest_seq[ev.contribution_id] = ev.render_seq
-        latest_single[ev.contribution_id] = ev
+        key = (ev.contribution_id, ev.slot_version)
+        latest_seq[key] = ev.render_seq
+        latest_single[key] = ev
         if ev.render_seq:
-            grouped.setdefault((ev.contribution_id, ev.render_seq), []).append(ev)
+            grouped.setdefault((ev.contribution_id, ev.slot_version, ev.render_seq), []).append(ev)
 
-    aggregated: dict[str, DebugRenderEvent] = {}
-    for cid, seq in latest_seq.items():
+    aggregated: dict[tuple[str, int], DebugRenderEvent] = {}
+    for key, seq in latest_seq.items():
         if seq == 0:
-            aggregated[cid] = latest_single[cid]
+            aggregated[key] = latest_single[key]
             continue
-        batch = grouped[(cid, seq)]
+        batch = grouped[(key[0], key[1], seq)]
         if len(batch) == 1:
-            aggregated[cid] = batch[0]
+            aggregated[key] = batch[0]
             continue
         first = batch[0]
         first_err = next((e.error for e in batch if e.error), "")
-        aggregated[cid] = DebugRenderEvent(
+        aggregated[key] = DebugRenderEvent(
             slot=first.slot,
             contribution_id=first.contribution_id,
             weight=first.weight,
@@ -46,6 +49,7 @@ def _aggregate_latest_events(events: list[DebugRenderEvent]) -> dict[str, DebugR
             queries=sum(e.queries for e in batch),
             error=first_err,
             render_seq=seq,
+            slot_version=first.slot_version,
         )
     return aggregated
 
@@ -60,12 +64,12 @@ def inspector_view(request: HttpRequest) -> HttpResponse:
     latest_by_id = _aggregate_latest_events(events)
 
     slot_rows: list[dict[str, Any]] = []
-    for slot_name in sorted(snap.canonical_slots):
-        spec = snap.canonical_slots[slot_name]
-        contribs = snap.by_slot.get(slot_name, ())
+    for slot_key in sorted(snap.slots):
+        spec = snap.slots[slot_key]
+        contribs = snap.by_slot.get(slot_key, ())
         contrib_rows = []
         for c in contribs:
-            ev = latest_by_id.get(c.id)
+            ev = latest_by_id.get((c.id, spec.version))
             tpl_display = (
                 c.template if c.template else (f"{spec.template} (host)" if spec.template else "—")
             )
@@ -112,7 +116,7 @@ def inspector_view(request: HttpRequest) -> HttpResponse:
         {
             "slots": slot_rows,
             "undeclared": snap.undeclared_contributions,
-            "total_slots": len(snap.canonical_slots),
+            "total_slots": len(snap.slots),
             "total_contributions": len(snap.by_id),
         },
     )

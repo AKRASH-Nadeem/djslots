@@ -32,9 +32,9 @@ class Command(BaseCommand):
         as_json: bool = bool(options["as_json"])
 
         records: list[dict[str, Any]] = []
-        for slot_name in sorted(snap.canonical_slots):
-            spec = snap.canonical_slots[slot_name]
-            contribs = snap.by_slot.get(slot_name, ())
+        for slot_key in sorted(snap.slots):
+            spec = snap.slots[slot_key]
+            contribs = snap.by_slot.get(slot_key, ())
             if unused_only and contribs:
                 continue
             records.append(

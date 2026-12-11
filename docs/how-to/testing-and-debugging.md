@@ -32,6 +32,10 @@ with override_snapshot(snap), assert_no_lazy_queries(max_queries=0):
 
 # Assert read-only rendering, query budget, and validator compliance
 assert_contribution_contract(contrib, spec=spec, max_queries=0)
+
+# Or target a specific slot version when multiple versions are declared
+html_v1 = render_slot("demo.sidebar", version=1)
+assert_contribution_contract(contrib, version=2, max_queries=0)
 ```
 
 ## Using the interactive DEBUG overlay

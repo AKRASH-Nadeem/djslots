@@ -7,7 +7,8 @@ from dataclasses import dataclass, field
 from types import MappingProxyType
 
 from djslots.contributions import Contribution
-from djslots.declarations import SlotSpec
+from djslots.declarations import SlotSpec, Stability
+from djslots.versioning import version_matches
 
 
 class RegistryFrozenError(RuntimeError):
@@ -16,24 +17,50 @@ class RegistryFrozenError(RuntimeError):
 
 @dataclass(frozen=True, slots=True)
 class Snapshot:
-    """Immutable, pre-sorted, thread-safe registry snapshot."""
+    """Immutable, pre-sorted, thread-safe registry snapshot keyed by (name, version)."""
 
-    slots: Mapping[str, SlotSpec]
-    by_slot: Mapping[str, tuple[Contribution, ...]]
+    slots: Mapping[tuple[str, int], SlotSpec]
+    by_slot: Mapping[tuple[str, int], tuple[Contribution, ...]]
+    default_versions: Mapping[str, int]
     by_id: Mapping[str, Contribution]
-    canonical_slots: Mapping[str, SlotSpec] = field(default_factory=lambda: MappingProxyType({}))
     undeclared_contributions: tuple[Contribution, ...] = ()
     duplicate_ids: tuple[Contribution, ...] = ()
     duplicate_slots: tuple[tuple[SlotSpec, SlotSpec], ...] = ()
     alias_collisions: tuple[tuple[str, SlotSpec, SlotSpec], ...] = ()
     alias_to_canonical: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
 
+    def resolve_key(self, name: str, version: int | None = None) -> tuple[str, int] | None:
+        """Resolve a slot name or alias + optional version to a (canonical_name, version) key."""
+        canonical = self.alias_to_canonical.get(name, name)
+        ver = version if version is not None else self.default_versions.get(canonical)
+        if ver is None:
+            return None
+        key = (canonical, ver)
+        return key if key in self.slots else None
+
+    def get_spec(self, name: str, version: int | None = None) -> SlotSpec | None:
+        """Return the SlotSpec for a slot name/alias and optional version."""
+        key = self.resolve_key(name, version=version)
+        return self.slots.get(key) if key is not None else None
+
+    def get_contributions(self, name: str, version: int | None = None) -> tuple[Contribution, ...]:
+        """Return pre-sorted contributions for a slot name/alias and optional version."""
+        key = self.resolve_key(name, version=version)
+        return self.by_slot.get(key, ()) if key is not None else ()
+
+    def versions_for(self, name: str) -> tuple[SlotSpec, ...]:
+        """Return all declared SlotSpecs for a slot name/alias, sorted by version ascending."""
+        canonical = self.alias_to_canonical.get(name, name)
+        specs = [spec for (slot_name, _ver), spec in self.slots.items() if slot_name == canonical]
+        specs.sort(key=lambda s: s.version)
+        return tuple(specs)
+
 
 EMPTY_SNAPSHOT = Snapshot(
     slots=MappingProxyType({}),
     by_slot=MappingProxyType({}),
+    default_versions=MappingProxyType({}),
     by_id=MappingProxyType({}),
-    canonical_slots=MappingProxyType({}),
     undeclared_contributions=(),
     duplicate_ids=(),
     duplicate_slots=(),
@@ -72,38 +99,54 @@ class RegistryBuilder:
         """Build an immutable Snapshot and close this builder."""
         self._closed = True
 
-        canonical_slots: dict[str, SlotSpec] = {}
-        slots: dict[str, SlotSpec] = {}
+        slots: dict[tuple[str, int], SlotSpec] = {}
+        name_owner: dict[str, str] = {}
+        first_spec_for_name: dict[str, SlotSpec] = {}
         alias_to_canonical: dict[str, str] = {}
         duplicate_slots: list[tuple[SlotSpec, SlotSpec]] = []
         alias_collisions: list[tuple[str, SlotSpec, SlotSpec]] = []
-        owned_aliases: dict[str, list[str]] = {}
 
         for spec in self._slots:
-            if spec.name in canonical_slots:
-                existing = canonical_slots[spec.name]
+            key = (spec.name, spec.version)
+            if key in slots:
+                existing = slots[key]
                 if existing != spec:
                     duplicate_slots.append((existing, spec))
                 continue
-            if spec.name in slots:
-                alias_collisions.append((spec.name, slots[spec.name], spec))
+
+            owner = name_owner.get(spec.name)
+            if owner is not None and owner != spec.name:
+                alias_collisions.append((spec.name, first_spec_for_name[spec.name], spec))
                 continue
-            canonical_slots[spec.name] = spec
-            slots[spec.name] = spec
-            spec_aliases: list[str] = []
+
+            slots[key] = spec
+            name_owner.setdefault(spec.name, spec.name)
+            first_spec_for_name.setdefault(spec.name, spec)
+
             for alias in spec.aliases:
-                if alias in slots:
-                    alias_collisions.append((alias, slots[alias], spec))
+                alias_owner = name_owner.get(alias)
+                if alias_owner is not None and alias_owner != spec.name:
+                    alias_collisions.append((alias, first_spec_for_name[alias], spec))
                     continue
-                slots[alias] = spec
+                name_owner[alias] = spec.name
+                first_spec_for_name.setdefault(alias, spec)
                 alias_to_canonical[alias] = spec.name
-                spec_aliases.append(alias)
-            owned_aliases[spec.name] = spec_aliases
+
+        versions_by_name: dict[str, list[SlotSpec]] = {}
+        for spec in slots.values():
+            versions_by_name.setdefault(spec.name, []).append(spec)
+
+        default_versions: dict[str, int] = {}
+        for canonical_name, specs in versions_by_name.items():
+            specs.sort(key=lambda s: s.version)
+            stable_specs = [s for s in specs if s.stability == Stability.STABLE]
+            default_spec = stable_specs[-1] if stable_specs else specs[-1]
+            default_versions[canonical_name] = default_spec.version
 
         by_id: dict[str, Contribution] = {}
         duplicate_ids: list[Contribution] = []
         undeclared_contributions: list[Contribution] = []
-        grouped: dict[str, list[Contribution]] = {}
+        grouped: dict[tuple[str, int], list[Contribution]] = {}
 
         for c in self._contributions:
             if c.id in by_id:
@@ -111,26 +154,28 @@ class RegistryBuilder:
                 continue
             by_id[c.id] = c
 
-            target_spec = slots.get(c.slot)
-            if target_spec is None:
+            canonical = alias_to_canonical.get(c.slot, c.slot)
+            if canonical not in default_versions:
                 undeclared_contributions.append(c)
                 continue
 
-            grouped.setdefault(target_spec.name, []).append(c)
+            if c.version is None:
+                grouped.setdefault((canonical, default_versions[canonical]), []).append(c)
+            else:
+                for spec in versions_by_name[canonical]:
+                    if version_matches(spec.version, c.version):
+                        grouped.setdefault((canonical, spec.version), []).append(c)
 
-        by_slot: dict[str, tuple[Contribution, ...]] = {}
-        for canonical_name in canonical_slots:
-            items = grouped.get(canonical_name, [])
-            sorted_tuple = tuple(sorted(items, key=lambda item: (item.weight, item.id)))
-            by_slot[canonical_name] = sorted_tuple
-            for alias in owned_aliases.get(canonical_name, ()):
-                by_slot[alias] = sorted_tuple
+        by_slot: dict[tuple[str, int], tuple[Contribution, ...]] = {}
+        for key in sorted(slots):
+            items = grouped.get(key, [])
+            by_slot[key] = tuple(sorted(items, key=lambda item: (item.weight, item.id)))
 
         return Snapshot(
             slots=MappingProxyType(slots),
             by_slot=MappingProxyType(by_slot),
+            default_versions=MappingProxyType(default_versions),
             by_id=MappingProxyType(by_id),
-            canonical_slots=MappingProxyType(canonical_slots),
             undeclared_contributions=tuple(undeclared_contributions),
             duplicate_ids=tuple(duplicate_ids),
             duplicate_slots=tuple(duplicate_slots),

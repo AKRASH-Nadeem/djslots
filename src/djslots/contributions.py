@@ -34,9 +34,6 @@ class SlotContext:
         return self.template_context.get(key, default)
 
 
-VisibilityContext = SlotContext
-
-
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Contribution:
     """Unified template-backed UI contribution."""
@@ -50,7 +47,7 @@ class Contribution:
     weight: int = 100
     feature: str = ""
     permissions: tuple[str, ...] = ()
-    visible: Callable[[VisibilityContext], bool] | None = None
+    visible: Callable[[SlotContext], bool] | None = None
     models: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:

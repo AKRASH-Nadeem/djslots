@@ -140,82 +140,91 @@ def _check_contribution_fields(
             )
         )
 
-    spec = snap.slots.get(c.slot)
-    if spec is not None:
-        # E011: per-slot contract version mismatch
-        if c.version is not None and not version_matches(spec.version, c.version):
-            messages.append(
-                Error(
-                    f"Contribution {c.id!r} version constraint {c.version!r} does not match "
-                    f"slot {spec.name!r} version {spec.version}.",
-                    hint=(
-                        f"Update contribution {c.id!r} (and its 'version' constraint) "
-                        f"to support slot {spec.name!r} version {spec.version}."
-                    ),
-                    id="djslots.E011",
-                    obj=c,
+    declared_specs = snap.versions_for(c.slot)
+    if declared_specs:
+        if c.version is not None:
+            matching_specs = [s for s in declared_specs if version_matches(s.version, c.version)]
+            if not matching_specs:
+                avail = ", ".join(f"v{s.version}" for s in declared_specs)
+                messages.append(
+                    Error(
+                        f"Contribution {c.id!r} version constraint {c.version!r} does not match "
+                        f"any declared version of slot {declared_specs[0].name!r} ({avail}).",
+                        hint=(
+                            f"Update contribution {c.id!r} (and its 'version' constraint) "
+                            f"to support one of: {avail}."
+                        ),
+                        id="djslots.E011",
+                        obj=c,
+                    )
                 )
-            )
+        else:
+            default_spec = snap.get_spec(c.slot)
+            matching_specs = [default_spec] if default_spec is not None else []
 
-        # E005: template policy & render_mode contract checks
-        if c.template and not spec.allow_custom_template:
-            hint = (
-                f"Remove 'template' from contribution {c.id!r} to use slot {spec.name!r}'s "
-                f"host template {spec.template!r}."
-                if spec.render_mode == RenderMode.AGGREGATE
-                else (
-                    f"Remove 'template' from contribution {c.id!r} to use slot "
-                    f"{spec.name!r}'s host template {spec.template!r}, or set "
-                    "allow_custom_template=True on the slot."
+        # E005: template policy & render_mode contract checks per matched version
+        for spec in matching_specs:
+            if c.template and not spec.allow_custom_template:
+                hint = (
+                    f"Remove 'template' from contribution {c.id!r} to use slot {spec.name!r} "
+                    f"v{spec.version}'s host template {spec.template!r}."
+                    if spec.render_mode == RenderMode.AGGREGATE
+                    else (
+                        f"Remove 'template' from contribution {c.id!r} to use slot "
+                        f"{spec.name!r} v{spec.version}'s host template {spec.template!r}, or set "
+                        "allow_custom_template=True on the slot."
+                    )
                 )
-            )
-            messages.append(
-                Error(
-                    f"Contribution {c.id!r} specifies custom template {c.template!r}, "
-                    f"which is disallowed by slot {spec.name!r}.",
-                    hint=hint,
-                    id="djslots.E005",
-                    obj=c,
+                messages.append(
+                    Error(
+                        f"Contribution {c.id!r} specifies custom template {c.template!r}, "
+                        f"which is disallowed by slot {spec.name!r} v{spec.version}.",
+                        hint=hint,
+                        id="djslots.E005",
+                        obj=c,
+                    )
                 )
-            )
 
-        if spec.render_mode in (RenderMode.LIST, RenderMode.AGGREGATE) and c.context_fn is None:
-            expected_ret = (
-                "list[dict]" if spec.render_mode == RenderMode.LIST else "dict or list[dict]"
-            )
-            messages.append(
-                Error(
-                    f"Contribution {c.id!r} in {spec.render_mode.value} slot {spec.name!r} "
-                    "requires 'context_fn'.",
-                    hint=(
-                        f"Provide a 'context_fn' returning {expected_ret} for "
-                        f"{spec.render_mode.value} slot {spec.name!r}."
-                    ),
-                    id="djslots.E005",
-                    obj=c,
+            if spec.render_mode in (RenderMode.LIST, RenderMode.AGGREGATE) and c.context_fn is None:
+                expected_ret = (
+                    "list[dict]" if spec.render_mode == RenderMode.LIST else "dict or list[dict]"
                 )
-            )
+                messages.append(
+                    Error(
+                        f"Contribution {c.id!r} in {spec.render_mode.value} slot {spec.name!r} "
+                        f"v{spec.version} requires 'context_fn'.",
+                        hint=(
+                            f"Provide a 'context_fn' returning {expected_ret} for "
+                            f"{spec.render_mode.value} slot {spec.name!r} v{spec.version}."
+                        ),
+                        id="djslots.E005",
+                        obj=c,
+                    )
+                )
 
         # W020: deprecated alias or DEPRECATED slot
         if c.slot in snap.alias_to_canonical:
+            canonical_name = snap.alias_to_canonical[c.slot]
             messages.append(
                 Warning(
                     f"Contribution {c.id!r} targets deprecated alias {c.slot!r}; "
-                    f"use {spec.name!r} instead.",
-                    hint=f"Update contribution {c.id!r} to target slot={spec.name!r}.",
+                    f"use {canonical_name!r} instead.",
+                    hint=f"Update contribution {c.id!r} to target slot={canonical_name!r}.",
                     id="djslots.W020",
                     obj=c,
                 )
             )
-        elif spec.stability == Stability.DEPRECATED:
-            dep_in = f" (deprecated in {spec.deprecated_in})" if spec.deprecated_in else ""
-            repl = f"; use {spec.replacement!r} instead." if spec.replacement else "."
+        elif matching_specs and all(s.stability == Stability.DEPRECATED for s in matching_specs):
+            dep_spec = matching_specs[-1]
+            dep_in = f" (deprecated in {dep_spec.deprecated_in})" if dep_spec.deprecated_in else ""
+            repl = f"; use {dep_spec.replacement!r} instead." if dep_spec.replacement else "."
             messages.append(
                 Warning(
-                    f"Contribution {c.id!r} targets deprecated slot {spec.name!r}{dep_in}{repl}",
+                    f"Contribution {c.id!r} targets deprecated slot "
+                    f"{dep_spec.name!r}{dep_in}{repl}",
                     hint=(
-                        f"Migrate contribution {c.id!r} to {spec.replacement!r}."
-                        if spec.replacement
+                        f"Migrate contribution {c.id!r} to {dep_spec.replacement!r}."
+                        if dep_spec.replacement
                         else None
                     ),
                     id="djslots.W020",
@@ -224,14 +233,18 @@ def _check_contribution_fields(
             )
 
         # W030: unacknowledged experimental slot
-        if spec.stability == Stability.EXPERIMENTAL and not c.allow_experimental:
+        exp_specs = [s for s in matching_specs if s.stability == Stability.EXPERIMENTAL]
+        if exp_specs and not c.allow_experimental:
+            exp_spec = exp_specs[0]
             messages.append(
                 Warning(
-                    f"Contribution {c.id!r} targets experimental slot {spec.name!r}; "
-                    "pass allow_experimental=True to acknowledge unstable contract.",
+                    f"Contribution {c.id!r} targets experimental slot {exp_spec.name!r} "
+                    f"v{exp_spec.version}; pass allow_experimental=True to acknowledge "
+                    "unstable contract.",
                     hint=(
                         f"Set allow_experimental=True on contribution {c.id!r} to acknowledge "
-                        f"that slot {spec.name!r} may change without deprecation."
+                        f"that slot {exp_spec.name!r} v{exp_spec.version} may change "
+                        "without deprecation."
                     ),
                     id="djslots.W030",
                     obj=c,
@@ -290,7 +303,7 @@ def check_djslots(app_configs: Sequence[Any] | None = None, **kwargs: Any) -> li
 
     # E001: undeclared slot targets
     for c in snap.undeclared_contributions:
-        matches = get_close_matches(c.slot, snap.canonical_slots, n=1, cutoff=0.7)
+        matches = get_close_matches(c.slot, snap.default_versions, n=1, cutoff=0.7)
         messages.append(
             Error(
                 f"Contribution {c.id!r} targets undeclared slot {c.slot!r}.",
@@ -315,19 +328,21 @@ def check_djslots(app_configs: Sequence[Any] | None = None, **kwargs: Any) -> li
         messages.extend(_check_contribution_fields(c, installed_labels, snap))
 
     # Per-slot template checks (E003 / E009)
-    for spec in snap.canonical_slots.values():
+    for spec in snap.slots.values():
         messages.extend(
-            _check_template_ref(spec.template, owner_label=f"Slot {spec.name!r}", obj=spec)
+            _check_template_ref(
+                spec.template, owner_label=f"Slot {spec.name!r} v{spec.version}", obj=spec
+            )
         )
 
     # W040: max_contributions exceeded
-    for slot_name, spec in snap.canonical_slots.items():
+    for (slot_name, ver), spec in snap.slots.items():
         if spec.max_contributions is not None:
-            count = len(snap.by_slot.get(slot_name, ()))
+            count = len(snap.by_slot.get((slot_name, ver), ()))
             if count > spec.max_contributions:
                 messages.append(
                     Warning(
-                        f"Slot {slot_name!r} has {count} contributions, exceeding "
+                        f"Slot {slot_name!r} v{ver} has {count} contributions, exceeding "
                         f"max_contributions={spec.max_contributions}.",
                         id="djslots.W040",
                         obj=spec,
@@ -335,17 +350,19 @@ def check_djslots(app_configs: Sequence[Any] | None = None, **kwargs: Any) -> li
                 )
 
     # W060: static template scan for unused slots (advisory)
-    if snap.canonical_slots:
+    if snap.default_versions:
         used_names = _scan_template_slot_usages()
-        for slot_name, spec in snap.canonical_slots.items():
-            names_to_check = {slot_name, *spec.aliases}
+        for slot_name in snap.default_versions:
+            specs = snap.versions_for(slot_name)
+            aliases = {alias for s in specs for alias in s.aliases}
+            names_to_check = {slot_name, *aliases}
             if not (names_to_check & used_names):
                 messages.append(
                     Warning(
                         f"Slot {slot_name!r} is declared but no literal template tag usage "
                         "was found in scanned templates (advisory).",
                         id="djslots.W060",
-                        obj=spec,
+                        obj=specs[-1],
                     )
                 )
 
