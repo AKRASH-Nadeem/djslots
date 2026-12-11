@@ -5,12 +5,20 @@ from __future__ import annotations
 from django.template import Context, Template
 from django.test import RequestFactory
 
-from djslots import MenuItem, SlotSpec, TemplateContribution
+from djslots import Contribution, RenderMode, SlotSpec
 from djslots.testing import build_snapshot, override_snapshot
 
 
 def test_bench_b1_empty_slot(benchmark) -> None:  # type: ignore[no-untyped-def]
-    snap = build_snapshot(slots=[SlotSpec(name="bench.empty.slot", description="Empty")])
+    snap = build_snapshot(
+        slots=[
+            SlotSpec(
+                name="bench.empty.slot",
+                description="Empty",
+                template="tests/contrib.html",
+            )
+        ]
+    )
     req = RequestFactory().get("/")
     tpl = Template('{% load djslots %}{% slot "bench.empty.slot" %}')
     ctx = Context({"request": req})
@@ -22,7 +30,7 @@ def test_bench_b1_empty_slot(benchmark) -> None:  # type: ignore[no-untyped-def]
 
 def test_bench_b2_ten_template_contributions(benchmark) -> None:  # type: ignore[no-untyped-def]
     contribs = [
-        TemplateContribution(
+        Contribution(
             id=f"testapp.b{i:02d}",
             slot="bench.ten.slot",
             template="tests/contrib.html",
@@ -31,7 +39,7 @@ def test_bench_b2_ten_template_contributions(benchmark) -> None:  # type: ignore
         for i in range(10)
     ]
     snap = build_snapshot(
-        slots=[SlotSpec(name="bench.ten.slot", description="Ten")],
+        slots=[SlotSpec(name="bench.ten.slot", description="Ten", template="tests/contrib.html")],
         contributions=contribs,
     )
     req = RequestFactory().get("/")
@@ -43,34 +51,43 @@ def test_bench_b2_ten_template_contributions(benchmark) -> None:  # type: ignore
     assert result.count("contrib") == 10
 
 
-def test_bench_b5_menu_100_items(benchmark) -> None:  # type: ignore[no-untyped-def]
+def test_bench_b5_aggregate_100_items(benchmark) -> None:  # type: ignore[no-untyped-def]
     contribs = [
-        MenuItem(
+        Contribution(
             id=f"testapp.m{i:03d}",
             slot="bench.menu.slot",
-            label=f"Item {i}",
-            url_name="home",
+            context_fn=lambda _ctx, idx=i: {"id": f"m{idx}", "label": f"Item {idx}"},
             weight=i,
         )
         for i in range(100)
     ]
     snap = build_snapshot(
-        slots=[SlotSpec(name="bench.menu.slot", description="Menu")],
+        slots=[
+            SlotSpec(
+                name="bench.menu.slot",
+                description="Menu",
+                template="tests/agg_list.html",
+                allow_custom_template=False,
+                render_mode=RenderMode.AGGREGATE,
+            )
+        ],
         contributions=contribs,
     )
     req = RequestFactory().get("/")
-    tpl = Template('{% load djslots %}{% slot_menu "bench.menu.slot" as m %}{{ m|length }}')
+    tpl = Template('{% load djslots %}{% slot "bench.menu.slot" %}')
     ctx = Context({"request": req})
 
     with override_snapshot(snap):
         result = benchmark(tpl.render, ctx)
-    assert result == "100"
+    assert result.count("<li ") == 100
 
 
 def test_bench_b6_freeze_1000_contributions(benchmark) -> None:  # type: ignore[no-untyped-def]
-    slots = [SlotSpec(name="bench.freeze.slot", description="Freeze")]
+    slots = [
+        SlotSpec(name="bench.freeze.slot", description="Freeze", template="tests/contrib.html")
+    ]
     contribs = [
-        TemplateContribution(
+        Contribution(
             id=f"testapp.f{i:04d}",
             slot="bench.freeze.slot",
             template="tests/contrib.html",

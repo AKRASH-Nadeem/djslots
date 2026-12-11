@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from djslots import TemplateContribution, contribute
+from djslots import Contribution, contribute
 
 contribute(
-    TemplateContribution(
+    Contribution(
         id="testapp.hello",
         slot="tests.page.main",
         template="tests/contrib.html",

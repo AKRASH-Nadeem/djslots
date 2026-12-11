@@ -7,9 +7,9 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from djslots import (
+    Contribution,
     RegistryFrozenError,
     SlotSpec,
-    TemplateContribution,
     contribute,
     declare,
 )
@@ -19,9 +19,9 @@ from djslots.testing import build_snapshot, override_snapshot
 
 def test_frozen_snapshot_immutable() -> None:
     snap = build_snapshot(
-        slots=[SlotSpec(name="tests.page.main", description="Main")],
+        slots=[SlotSpec(name="tests.page.main", description="Main", template="tests/contrib.html")],
         contributions=[
-            TemplateContribution(
+            Contribution(
                 id="testapp.one",
                 slot="tests.page.main",
                 template="tests/contrib.html",
@@ -33,15 +33,21 @@ def test_frozen_snapshot_immutable() -> None:
     with pytest.raises(TypeError):
         snap.by_slot["x"] = ()  # type: ignore[index]
     with pytest.raises(TypeError):
-        snap.slots["x"] = SlotSpec(name="a.b.c", description="x")  # type: ignore[index]
+        snap.slots["x"] = SlotSpec(name="a.b.c", description="x", template="tests/contrib.html")  # type: ignore[index]
 
 
 def test_register_after_freeze_raises() -> None:
     with pytest.raises(RegistryFrozenError):
-        declare(SlotSpec(name="tests.late.slot", description="Too late"))
+        declare(
+            SlotSpec(
+                name="tests.late.slot",
+                description="Too late",
+                template="tests/contrib.html",
+            )
+        )
     with pytest.raises(RegistryFrozenError):
         contribute(
-            TemplateContribution(
+            Contribution(
                 id="testapp.late",
                 slot="tests.page.main",
                 template="tests/contrib.html",
@@ -62,7 +68,7 @@ def test_register_after_freeze_raises() -> None:
 )
 def test_ordering_deterministic(items: list[tuple[int, str]]) -> None:
     contribs = [
-        TemplateContribution(
+        Contribution(
             id=cid,
             slot="tests.page.main",
             template="tests/contrib.html",
@@ -71,11 +77,11 @@ def test_ordering_deterministic(items: list[tuple[int, str]]) -> None:
         for weight, cid in items
     ]
     snap1 = build_snapshot(
-        slots=[SlotSpec(name="tests.page.main", description="Main")],
+        slots=[SlotSpec(name="tests.page.main", description="Main", template="tests/contrib.html")],
         contributions=contribs,
     )
     snap2 = build_snapshot(
-        slots=[SlotSpec(name="tests.page.main", description="Main")],
+        slots=[SlotSpec(name="tests.page.main", description="Main", template="tests/contrib.html")],
         contributions=list(reversed(contribs)),
     )
     ids1 = [c.id for c in snap1.by_slot["tests.page.main"]]
@@ -89,9 +95,10 @@ def test_alias_resolves_and_warns() -> None:
     spec = SlotSpec(
         name="tests.page.main",
         description="Main",
+        template="tests/contrib.html",
         aliases=("tests.page.legacy_main",),
     )
-    contrib = TemplateContribution(
+    contrib = Contribution(
         id="testapp.via_alias",
         slot="tests.page.legacy_main",
         template="tests/contrib.html",

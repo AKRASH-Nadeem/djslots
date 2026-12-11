@@ -2,20 +2,24 @@
 
 from __future__ import annotations
 
-from djslots import Action, MenuItem, TemplateContribution, contribute
+from django.urls import reverse
+
+from djslots import Contribution, contribute
 
 contribute(
-    MenuItem(
+    Contribution(
         id="billing.nav_invoices",
         slot="crm.nav.main",
-        label="Billing & Invoices",
-        url_name="billing:invoices",
-        icon="credit-card",
+        context_fn=lambda ctx: {
+            "label": "Billing & Invoices",
+            "url": reverse("billing:invoices"),
+            "active": ctx.request.path == reverse("billing:invoices"),
+        },
         weight=110,
     )
 )
 contribute(
-    TemplateContribution(
+    Contribution(
         id="billing.customer_balance",
         slot="crm.customer.detail.sidebar",
         template="billing/balance_panel.html",
@@ -27,33 +31,39 @@ contribute(
     )
 )
 contribute(
-    Action(
+    Contribution(
         id="billing.create_invoice",
         slot="crm.customer.detail.actions",
-        label="Create Invoice",
-        url_name="billing:invoices",
+        context_fn=lambda _ctx: {
+            "label": "Create Invoice",
+            "url": reverse("billing:invoices"),
+        },
         weight=100,
     )
 )
 contribute(
-    Action(
+    Contribution(
         id="billing.row_invoices",
         slot="crm.customer.list.row_actions",
-        label="Invoices",
-        url_name="billing:invoices",
+        context_fn=lambda _ctx: {
+            "label": "Invoices",
+            "url": reverse("billing:invoices"),
+        },
         weight=100,
     )
 )
 contribute(
-    TemplateContribution(
+    Contribution(
         id="billing.subscriber_mrr_card",
         slot="crm.dashboard.subscriber_cards",
         template="billing/partials/slots.html#subscriber_mrr_card",
+        context_fn=lambda _ctx: {"title": "Monthly Recurring Revenue", "value": "$48,200"},
+        version=2,
         weight=25,
     )
 )
 contribute(
-    TemplateContribution(
+    Contribution(
         id="billing.row_pay_btn",
         slot="crm.customer.list.inline_actions",
         template="billing/partials/slots.html#row_pay_btn",

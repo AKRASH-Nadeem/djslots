@@ -28,11 +28,17 @@ def inspector_view(request: HttpRequest) -> HttpResponse:
         contrib_rows = []
         for c in contribs:
             ev = latest_by_id.get(c.id)
+            tpl_display = (
+                c.template
+                if c.template
+                else (f"{spec.template} (host)" if spec.template else "—")
+            )
             contrib_rows.append(
                 {
                     "id": c.id,
                     "app": c.id.split(".", 1)[0],
-                    "kind": type(c).__name__,
+                    "template": tpl_display,
+                    "version": str(c.version) if c.version is not None else "—",
                     "weight": c.weight,
                     "permissions": ", ".join(c.permissions) if c.permissions else "—",
                     "last_ms": f"{ev.duration_ms:.2f}" if ev and ev.visible else "—",
@@ -52,8 +58,13 @@ def inspector_view(request: HttpRequest) -> HttpResponse:
             {
                 "name": spec.name,
                 "description": spec.description,
+                "version": spec.version,
+                "render_mode": spec.render_mode.value,
+                "items_key": spec.items_key,
                 "stability": spec.stability.value,
                 "since": spec.since,
+                "deprecated_in": spec.deprecated_in,
+                "replacement": spec.replacement,
                 "aliases": ", ".join(spec.aliases) if spec.aliases else "—",
                 "contributions": contrib_rows,
             }

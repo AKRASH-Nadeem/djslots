@@ -1,0 +1,8 @@
+<div class="card">
+  <h3 style="margin-top:0;">Live Activity Feed</h3>
+  <ul style="margin:0;padding-left:1.2rem;">
+    {% for ev in events %}
+      <li><strong>{{ ev.actor }}</strong>: {{ ev.summary }} <small style="color:#64748b;">({{ ev.time }})</small></li>
+    {% endfor %}
+  </ul>
+</div>

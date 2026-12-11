@@ -27,19 +27,7 @@
   <aside>
     <h2>ISP CRM</h2>
     <nav>
-      {% slot_menu "crm.nav.main" as nav_tree %}
-      <ul>
-        {% for entry in nav_tree %}
-          {% if entry.children %}
-            <li class="nav-group">{{ entry.label }}</li>
-            {% for child in entry.children %}
-              <li><a href="{{ child.url }}" class="{% if child.active %}active{% endif %}">{{ child.label }}</a></li>
-            {% endfor %}
-          {% else %}
-            <li><a href="{{ entry.url }}" class="{% if entry.active %}active{% endif %}">{{ entry.label }}</a></li>
-          {% endif %}
-        {% endfor %}
-      </ul>
+      {% slot "crm.nav.main" %}
     </nav>
     <p style="margin-top:2rem;font-size:0.75rem;color:#64748b;">
       <a href="?slots=1" style="color:#38bdf8;">Overlay ON</a> &middot;
@@ -50,10 +38,7 @@
     <header>
       <h1 style="margin:0;font-size:1.5rem;">{{ page_title }}</h1>
       <div>
-        {% slot_items "crm.page.header.actions" as header_actions %}
-        {% for act in header_actions %}
-          <a class="btn" href="{{ act.url }}">{{ act.label }}</a>
-        {% endfor %}
+        {% slot "crm.page.header.actions" %}
       </div>
     </header>
     {% block content %}{% endblock %}

@@ -1,0 +1,5 @@
+{% if is_placeholder %}
+<span style="display:inline-flex;align-items:center;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:500;border:1px dashed #6366f1;color:#4f46e5;background:#eef2ff;">{{ label|default:"+ Badge Slot" }}</span>
+{% else %}
+<span style="display:inline-flex;align-items:center;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:600;background:#e0f2fe;color:#0369a1;">{{ label }}</span>
+{% endif %}

@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from django.conf import settings
 
-from djslots import TemplateContribution, contribute
+from djslots import Contribution, contribute
 
 contribute(
-    TemplateContribution(
+    Contribution(
         id="monitoring.uptime_widget",
         slot="crm.dashboard.widgets",
         template="monitoring/uptime_widget.html",
@@ -22,7 +22,7 @@ def _broken_context(_ctx):  # type: ignore[no-untyped-def]
 
 if getattr(settings, "MONITORING_BROKEN_WIDGET", False):
     contribute(
-        TemplateContribution(
+        Contribution(
             id="monitoring.broken_widget",
             slot="crm.dashboard.widgets",
             template="monitoring/uptime_widget.html",

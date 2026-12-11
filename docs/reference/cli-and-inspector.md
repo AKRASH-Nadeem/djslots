@@ -1,0 +1,50 @@
+# CLI commands & inspector
+
+## Management commands
+
+### `check_slots`
+
+```bash
+python manage.py check_slots
+```
+
+Runs `check --tag djslots` for fast CI validation.
+
+### `list_slots`
+
+```bash
+python manage.py list_slots [--unused] [--json]
+```
+
+- `--unused`: Lists only declared slots with zero registered contributions.
+- `--json`: Outputs deterministic JSON including `version`, `render_mode`, `items_key`, `template`, `allow_custom_template`, `has_validator`, `stability`, `since`, `deprecated_in`, `replacement`, `aliases`, and per-contribution `id`, `template`, `version`, `allow_experimental`, `weight`.
+
+### `export_slot_catalog`
+
+```bash
+python manage.py export_slot_catalog [--format md|json] [--stable-only]
+```
+
+- `--format md|json`: Exports declared slots as a Markdown table or JSON array (default `md`).
+- `--stable-only`: Excludes `experimental` and `deprecated` slots.
+
+## Inspector view (`/__djslots__/`)
+
+Include `djslots.urls` in `urls.py`:
+
+```python
+from django.urls import include, path
+
+urlpatterns = [
+    ...,
+    path("__djslots__/", include("djslots.urls")),
+]
+```
+
+- Returns HTTP `404` when `settings.DEBUG` is `False`.
+- Displays declared slot counts, contract versions, render modes, lifecycle badges, deprecation metadata, aliases, and recent `DEBUG` render timings/query counts/errors.
+
+## Query-string & cookie overlay (`?slots=1` / `?slots=0`)
+
+- `?slots=1`: Enables the overlay and sets `djslots_overlay=1` cookie.
+- `?slots=0`: Disables the overlay and clears the `djslots_overlay` cookie.

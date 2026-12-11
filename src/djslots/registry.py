@@ -25,6 +25,7 @@ class Snapshot:
     undeclared_contributions: tuple[Contribution, ...] = ()
     duplicate_ids: tuple[Contribution, ...] = ()
     duplicate_slots: tuple[tuple[SlotSpec, SlotSpec], ...] = ()
+    alias_collisions: tuple[tuple[str, SlotSpec, SlotSpec], ...] = ()
     alias_to_canonical: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
 
 
@@ -36,6 +37,7 @@ EMPTY_SNAPSHOT = Snapshot(
     undeclared_contributions=(),
     duplicate_ids=(),
     duplicate_slots=(),
+    alias_collisions=(),
     alias_to_canonical=MappingProxyType({}),
 )
 
@@ -74,6 +76,8 @@ class RegistryBuilder:
         slots: dict[str, SlotSpec] = {}
         alias_to_canonical: dict[str, str] = {}
         duplicate_slots: list[tuple[SlotSpec, SlotSpec]] = []
+        alias_collisions: list[tuple[str, SlotSpec, SlotSpec]] = []
+        owned_aliases: dict[str, list[str]] = {}
 
         for spec in self._slots:
             if spec.name in canonical_slots:
@@ -81,11 +85,20 @@ class RegistryBuilder:
                 if existing != spec:
                     duplicate_slots.append((existing, spec))
                 continue
+            if spec.name in slots:
+                alias_collisions.append((spec.name, slots[spec.name], spec))
+                continue
             canonical_slots[spec.name] = spec
             slots[spec.name] = spec
+            spec_aliases: list[str] = []
             for alias in spec.aliases:
+                if alias in slots:
+                    alias_collisions.append((alias, slots[alias], spec))
+                    continue
                 slots[alias] = spec
                 alias_to_canonical[alias] = spec.name
+                spec_aliases.append(alias)
+            owned_aliases[spec.name] = spec_aliases
 
         by_id: dict[str, Contribution] = {}
         duplicate_ids: list[Contribution] = []
@@ -106,11 +119,11 @@ class RegistryBuilder:
             grouped.setdefault(target_spec.name, []).append(c)
 
         by_slot: dict[str, tuple[Contribution, ...]] = {}
-        for canonical_name, spec in canonical_slots.items():
+        for canonical_name in canonical_slots:
             items = grouped.get(canonical_name, [])
             sorted_tuple = tuple(sorted(items, key=lambda item: (item.weight, item.id)))
             by_slot[canonical_name] = sorted_tuple
-            for alias in spec.aliases:
+            for alias in owned_aliases.get(canonical_name, ()):
                 by_slot[alias] = sorted_tuple
 
         return Snapshot(
@@ -121,6 +134,7 @@ class RegistryBuilder:
             undeclared_contributions=tuple(undeclared_contributions),
             duplicate_ids=tuple(duplicate_ids),
             duplicate_slots=tuple(duplicate_slots),
+            alias_collisions=tuple(alias_collisions),
             alias_to_canonical=MappingProxyType(alias_to_canonical),
         )
 

@@ -8,5 +8,6 @@ declare(
     SlotSpec(
         name="tests.page.main",
         description="Main test page slot.",
+        template="tests/contrib.html",
     )
 )
