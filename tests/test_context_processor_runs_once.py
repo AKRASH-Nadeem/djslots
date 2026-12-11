@@ -6,7 +6,7 @@ from django.template import Context, Template
 from django.template.loader import get_template
 from django.test import RequestFactory, override_settings
 
-from djslots import SlotSpec, TemplateContribution
+from djslots import Contribution, SlotSpec
 from djslots.testing import build_snapshot, override_snapshot
 
 _PROCESSOR_CALLS = 0
@@ -24,17 +24,17 @@ def test_context_processor_runs_once() -> None:
     _PROCESSOR_CALLS = 0
 
     contribs = [
-        TemplateContribution(
+        Contribution(
             id=f"testapp.c{i:02d}",
             slot="tests.page.main",
             template="tests/contrib.html",
             weight=i,
-            context_fn=lambda ctx, idx=i: {"extra_var": f"v{idx}"},
+            context_fn=lambda _ctx, idx=i: {"extra_var": f"v{idx}"},  # type: ignore[misc]
         )
         for i in range(50)
     ]
     snap = build_snapshot(
-        slots=[SlotSpec(name="tests.page.main", description="Main")],
+        slots=[SlotSpec(name="tests.page.main", description="Main", template="tests/contrib.html")],
         contributions=contribs,
     )
 
@@ -78,9 +78,9 @@ def test_context_processor_runs_once() -> None:
 def test_context_new_regression() -> None:
     """Demonstrates why Strategy B (context.push) is required over Strategy C (context.new)."""
     snap = build_snapshot(
-        slots=[SlotSpec(name="tests.page.main", description="Main")],
+        slots=[SlotSpec(name="tests.page.main", description="Main", template="tests/contrib.html")],
         contributions=[
-            TemplateContribution(
+            Contribution(
                 id="testapp.req_check",
                 slot="tests.page.main",
                 template="tests/contrib.html",
@@ -94,7 +94,7 @@ def test_context_new_regression() -> None:
     assert 'data-req="/expected-path"' in rendered
 
     # Document Strategy C trap directly: context.new() drops request and processor values
-    inner_tpl = get_template("tests/contrib.html").template
+    inner_tpl = get_template("tests/contrib.html").template  # type: ignore[attr-defined]
     parent_ctx = Context({"request": request})
     broken_c = inner_tpl.render(parent_ctx.new({"extra_var": "x"}))
     assert 'data-req=""' in broken_c
@@ -103,9 +103,9 @@ def test_context_new_regression() -> None:
 def test_push_does_not_leak() -> None:
     """Variables returned by context_fn must not leak into subsequent template nodes."""
     snap = build_snapshot(
-        slots=[SlotSpec(name="tests.page.main", description="Main")],
+        slots=[SlotSpec(name="tests.page.main", description="Main", template="tests/contrib.html")],
         contributions=[
-            TemplateContribution(
+            Contribution(
                 id="testapp.leaker",
                 slot="tests.page.main",
                 template="tests/contrib.html",

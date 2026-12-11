@@ -33,7 +33,8 @@ db.sqlite3
 .env.*
 local_settings.py
 
-# IDE / OS
+# IDE / OS / CodeGraph
+.codegraph/
 .vscode/
 .idea/
 .DS_Store

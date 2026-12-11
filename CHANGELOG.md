@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Unified `Contribution` model with host-controlled template resolution (`SlotSpec.template`, `SlotSpec.allow_custom_template`, and `{% slot "name" template="..." %}` call-site variant overrides).
+- Three explicit slot render modes (`RenderMode.ITEM`, `RenderMode.LIST`, `RenderMode.AGGREGATE`) with `SlotSpec.items_key`, `SlotSpec.max_items`, and `SlotSpec.validator` context validation.
+- Data-driven `SlotSpec.placeholder` (`dict`, `list[dict]`, or callable) rendered through `SlotSpec.template` (or `{% slot ... template="..." %}`) with `is_placeholder=True` when no visible contributions render.
+- Operator-based per-slot contract versioning (`SlotSpec.version` positive integer, `Contribution.version` ranges such as `">=1, <4, !=2"`, `SlotContext.slot_version`, and `djslots.versioning`).
+- Lifecycle governance & checks: `Stability.EXPERIMENTAL` opt-in (`allow_experimental`, `djslots.W030`), `Stability.DEPRECATED` migration hints (`djslots.W020`), `SlotSpec.aliases` collision checks (`djslots.E008`), template/mode/version checks (`djslots.E009`-`E017`), and `manage.py check_slots`.
+- `example_project` ORM models (`Customer`, `Invoice`, `Ticket`, `NodeMetric`), `DemoPersonaMiddleware`, `FEATURE_CHECKER`, and 8 edge-case scenarios covering `context_fn` queries, `prefetch()`, RBAC/feature gating, batch validation, contract versioning, and `template="..."` overrides.
+- Complete Diátaxis MkDocs documentation (`docs/tutorials/`, `docs/how-to/`, `docs/reference/`, `docs/explanation/`) with Mermaid architecture diagrams, code annotations, multi-persona walkthroughs, and refreshed visual assets.
+
+### Changed
+- Replaced legacy contribution kind classes (`TemplateContribution`, `LinkContribution`, `ActionContribution`, `BadgeContribution`, `TextContribution`) with the single unified `Contribution` dataclass.
+- Updated `SlotSpec.placeholder` from a separate HTML template path to data-driven placeholder context, and removed `placeholder=` from the `{% slot %}` template tag in favor of `template="..."` variant overrides.
+- Updated `demo-overlay.gif`, `demo-overlay.png`, `demo-overlay-popover.png`, `demo-customers-list.png`, and `demo-customer-detail.png` to reflect the ORM-backed `example_project` UI.
+
+### Fixed
+- Fixed `ITEM`-mode `context_fn` query telemetry (`queries`, `query_ms`, and `sql` capture in `src/djslots/render.py`) and `/__djslots__/` batch row aggregation (`src/djslots/visibility.py`, `src/djslots/views.py`) so contribution-side batch renders do not undercount or omit SQL telemetry.
+- Fixed horizontal table overflow in `/__djslots__/` (`src/djslots/templates/djslots/inspector.html`) by wrapping inspector tables in `.table-scroll` (`overflow-x: auto;`) with `white-space: nowrap`.
+
+### Removed
+- Removed contribution `kind` / `ContributionKind` subclasses and their kind-specific built-in validators.
+
 ## [0.1.0.post2] - 2026-12-08
 
 ### Added

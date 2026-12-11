@@ -1,4 +1,12 @@
 <div class="card">
-  <h3>Recent Tickets</h3>
-  <p style="margin:0;color:#475569;">No open tickets for {{ customer.name }}.</p>
+  <h3>Recent Tickets ({{ tickets|length }})</h3>
+  {% if tickets %}
+    <ul style="margin:0;padding-left:1.1rem;color:#334155;">
+      {% for t in tickets %}
+        <li>{{ t.subject }} <small style="color:#64748b;">[{{ t.priority }}]</small></li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p style="margin:0;color:#475569;">No open tickets for {{ customer.name }}.</p>
+  {% endif %}
 </div>

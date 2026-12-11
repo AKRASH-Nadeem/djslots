@@ -41,14 +41,23 @@ class Command(BaseCommand):
                 {
                     "name": spec.name,
                     "description": spec.description,
+                    "version": spec.version,
+                    "render_mode": spec.render_mode.value,
+                    "items_key": spec.items_key,
+                    "template": spec.template,
+                    "allow_custom_template": spec.allow_custom_template,
+                    "has_validator": spec.validator is not None,
                     "stability": spec.stability.value,
                     "since": spec.since,
+                    "deprecated_in": spec.deprecated_in,
+                    "replacement": spec.replacement,
                     "aliases": list(spec.aliases),
-                    "kinds": sorted(k.__name__ for k in spec.kinds),
                     "contributions": [
                         {
                             "id": c.id,
-                            "kind": type(c).__name__,
+                            "template": c.template,
+                            "version": c.version,
+                            "allow_experimental": c.allow_experimental,
                             "weight": c.weight,
                         }
                         for c in contribs
@@ -66,7 +75,10 @@ class Command(BaseCommand):
 
         for rec in records:
             self.stdout.write(
-                f"{rec['name']} [{rec['stability']}] ({len(rec['contributions'])} contributions)"
+                f"{rec['name']} [v{rec['version']}, {rec['render_mode']}, {rec['stability']}] "
+                f"({len(rec['contributions'])} contributions)"
             )
             for c in rec["contributions"]:
-                self.stdout.write(f"  - {c['id']} ({c['kind']}, weight={c['weight']})")
+                tpl = c["template"] or (rec["template"] or "—")
+                ver = f", v={c['version']}" if c["version"] is not None else ""
+                self.stdout.write(f"  - {c['id']} (template={tpl}{ver}, weight={c['weight']})")

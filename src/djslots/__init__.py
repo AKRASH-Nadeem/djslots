@@ -2,30 +2,21 @@
 
 from __future__ import annotations
 
-from djslots.conf import API_VERSION
 from djslots.contributions import (
-    Action,
-    CallableContribution,
-    MenuGroup,
-    MenuItem,
+    Contribution,
     SlotContext,
-    TemplateContribution,
     VisibilityContext,
 )
-from djslots.declarations import SlotSpec, Stability
+from djslots.declarations import RenderMode, SlotSpec, Stability
 from djslots.registry import RegistryFrozenError, contribute, declare
 
 __all__ = [
-    "API_VERSION",
-    "Action",
-    "CallableContribution",
-    "MenuGroup",
-    "MenuItem",
+    "Contribution",
     "RegistryFrozenError",
+    "RenderMode",
     "SlotContext",
     "SlotSpec",
     "Stability",
-    "TemplateContribution",
     "VisibilityContext",
     "contribute",
     "declare",

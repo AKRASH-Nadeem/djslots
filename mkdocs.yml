@@ -7,28 +7,59 @@ repo_name: AKRASH-Nadeem/djslots
 theme:
   name: material
   features:
+    - navigation.tabs
     - navigation.sections
+    - navigation.indexes
+    - navigation.top
     - content.code.copy
+    - content.code.annotate
+    - content.tabs.link
 
 markdown_extensions:
   - admonition
+  - attr_list
+  - md_in_html
+  - pymdownx.blocks.caption
   - pymdownx.details
   - pymdownx.highlight:
       anchor_linenums: true
       use_pygments: true
   - pymdownx.inlinehilite
-  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
 
 nav:
   - Home: index.md
-  - Quickstart: quickstart.md
-  - Migrating an Existing App: migrating-existing-app.md
-  - Recipes: recipes.md
-  - Comparison: comparison.md
-  - Concepts & Lifecycle: concepts.md
-  - Slot API: slot-api.md
-  - Contributions: contributions.md
-  - Visibility & Failure Isolation: visibility.md
-  - Security: security.md
-  - Testing & Tooling: testing.md
-  - Versioning & Migration to v1: migration-v1.md
+  - Tutorials:
+      - tutorials/index.md
+      - Your first slot and plugin: tutorials/first-slot-and-plugin.md
+  - How-To Guides:
+      - how-to/index.md
+      - Migrating an existing app: how-to/migrating-existing-app.md
+      - Template policies and render modes: how-to/template-policies-and-modes.md
+      - Batching and context validation: how-to/batching-and-validation.md
+      - Database queries and performance: how-to/database-queries-and-performance.md
+      - Permissions, features, and visibility: how-to/permissions-features-and-visibility.md
+      - Contract versioning and lifecycle: how-to/versioning-and-lifecycle.md
+      - Partials, Cotton, Components, and HTMX: how-to/integrations.md
+      - Testing and debugging slots: how-to/testing-and-debugging.md
+  - Reference:
+      - reference/index.md
+      - Slot API (SlotSpec & {% slot %}): reference/slot-api.md
+      - Contributions API (Contribution & SlotContext): reference/contributions-api.md
+      - Version specifiers & operators: reference/versioning-specifiers.md
+      - Settings & signals: reference/settings-and-signals.md
+      - System checks (E001–W070): reference/system-checks.md
+      - CLI commands & inspector: reference/cli-and-inspector.md
+      - Testing API: reference/testing-api.md
+  - Explanation:
+      - explanation/index.md
+      - Architecture & rendering engine: explanation/architecture-and-rendering.md
+      - Security & trust model: explanation/security-and-trust-model.md
+      - Comparison with alternatives: explanation/comparison.md
+      - Frequently asked questions: explanation/faq.md

@@ -1,0 +1,10 @@
+<ul>
+  {% for item in items %}
+    {% if item.group %}
+      <li class="nav-group">{{ item.group }}</li>
+    {% endif %}
+    <li>
+      <a href="{{ item.url }}" class="{% if item.active %}active{% endif %}">{{ item.label }}</a>
+    </li>
+  {% endfor %}
+</ul>

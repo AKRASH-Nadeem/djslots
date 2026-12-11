@@ -235,6 +235,18 @@
     titleEl.textContent = item.slotName;
     pop.appendChild(titleEl);
 
+    var metaEl = document.createElement("div");
+    metaEl.style.cssText = "color:#cbd5e1;margin-top:2px;";
+    metaEl.textContent = "v" + item.version + " · " + item.stability + " · " + item.mode;
+    pop.appendChild(metaEl);
+
+    if (item.replacement) {
+      var replEl = document.createElement("div");
+      replEl.style.cssText = "color:#fbbf24;margin-top:2px;";
+      replEl.textContent = "Migrate to: " + item.replacement;
+      pop.appendChild(replEl);
+    }
+
     var statusEl = document.createElement("div");
     statusEl.style.cssText = "color:#94a3b8;margin-top:3px;";
     if (item.isEmpty) {
@@ -320,6 +332,10 @@
       var visibleCount = s.attrs.visible || "0";
       var registeredCount = s.attrs.registered || "0";
       var isEmpty = s.attrs.empty === "1";
+      var mode = s.attrs.mode || "item";
+      var version = s.attrs.version || "1";
+      var stability = s.attrs.stability || "stable";
+      var replacement = s.attrs.replacement || "";
       var idsList = s.attrs.ids ? s.attrs.ids.split(",").filter(Boolean) : [];
       var counts = "(" + visibleCount + "/" + registeredCount + ")";
       var fullLabel = slotName + " " + counts;
@@ -345,6 +361,10 @@
         visibleCount: visibleCount,
         registeredCount: registeredCount,
         isEmpty: isEmpty,
+        mode: mode,
+        version: version,
+        stability: stability,
+        replacement: replacement,
         idsList: idsList,
         hasRenderedContent: false,
         counts: counts,
@@ -416,6 +436,14 @@
       var isSlotEmpty = r.empty || item.isEmpty;
       item.hasRenderedContent = !r.empty;
       var color = isSlotEmpty ? "#6366f1" : "#0ea5e9";
+      var bg = isSlotEmpty ? "rgba(99,102,241,0.08)" : "rgba(14,165,233,0.05)";
+      if (item.stability === "deprecated") {
+        color = "#d97706";
+        bg = "rgba(217,119,6,0.08)";
+      } else if (item.stability === "experimental") {
+        color = "#9333ea";
+        bg = "rgba(147,51,234,0.08)";
+      }
       item.box.style.display = "block";
       item.label.style.background = color;
 
@@ -437,7 +465,6 @@
         continue;
       }
 
-      var bg = isSlotEmpty ? "rgba(99,102,241,0.08)" : "rgba(14,165,233,0.05)";
       var clipTop = Math.max(0, clip.top - r.top);
       var clipRight = Math.max(0, boxRight - clip.right);
       var clipBottom = Math.max(0, boxBottom - clip.bottom);

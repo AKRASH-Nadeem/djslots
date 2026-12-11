@@ -23,12 +23,14 @@ class DebugRenderEvent:
     duration_ms: float = 0.0
     queries: int = 0
     error: str = ""
+    render_seq: int = 0
 
 
 class RequestSlotsState:
     """Per-request state stored on request._djslots (async-safe, no thread-locals)."""
 
     __slots__ = (
+        "alias_warned",
         "debug_events",
         "feature_memo",
         "n_plus_one_warned",
@@ -38,6 +40,7 @@ class RequestSlotsState:
     )
 
     def __init__(self) -> None:
+        self.alias_warned: set[str] = set()
         self.perm_memo: dict[str, bool] = {}
         self.feature_memo: dict[str, bool] = {}
         self.render_counts: dict[str, int] = {}

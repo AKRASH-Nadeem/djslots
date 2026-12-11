@@ -21,10 +21,7 @@
     <p><strong>Plan:</strong> {{ customer.plan }}</p>
     <p><strong>Status:</strong> {{ customer.status }}</p>
     <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:1rem;">
-      {% slot_items "crm.customer.detail.actions" object=customer as detail_actions %}
-      {% for act in detail_actions %}
-        <a class="btn" href="{{ act.url }}">{{ act.label }}</a>
-      {% endfor %}
+      {% slot "crm.customer.detail.actions" object=customer %}
     </div>
   </div>
   <div>

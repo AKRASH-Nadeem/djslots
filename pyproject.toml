@@ -84,6 +84,7 @@ addopts = "--strict-markers"
 target-version = "py312"
 line-length = 100
 src = ["src", "tests", "example_project", "benchmarks"]
+extend-exclude = ["*/migrations/*"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]

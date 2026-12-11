@@ -7,14 +7,18 @@ from django.contrib.auth.models import Permission, User
 from django.contrib.contenttypes.models import ContentType
 from django.test import RequestFactory
 
-from djslots import SlotSpec, TemplateContribution
+from djslots import Contribution, SlotSpec
 from djslots.testing import assert_no_lazy_queries, build_snapshot, override_snapshot, render_slot
 from tests.testapp.models import Gadget, Widget
 
 
 @pytest.mark.django_db
 def test_empty_slot_zero_queries() -> None:
-    snap = build_snapshot(slots=[SlotSpec(name="tests.empty.slot", description="Empty")])
+    snap = build_snapshot(
+        slots=[
+            SlotSpec(name="tests.empty.slot", description="Empty", template="tests/contrib.html")
+        ]
+    )
     with override_snapshot(snap), assert_no_lazy_queries(max_queries=0):
         out = render_slot("tests.empty.slot")
     assert out == ""
@@ -23,14 +27,14 @@ def test_empty_slot_zero_queries() -> None:
 @pytest.mark.django_db
 def test_populated_slot_zero_framework_queries() -> None:
     snap = build_snapshot(
-        slots=[SlotSpec(name="tests.page.main", description="Main")],
+        slots=[SlotSpec(name="tests.page.main", description="Main", template="tests/contrib.html")],
         contributions=[
-            TemplateContribution(
+            Contribution(
                 id="testapp.c1",
                 slot="tests.page.main",
                 template="tests/contrib.html",
             ),
-            TemplateContribution(
+            Contribution(
                 id="testapp.c2",
                 slot="tests.page.main",
                 template="tests/contrib.html",
@@ -44,9 +48,15 @@ def test_populated_slot_zero_framework_queries() -> None:
 
 def test_models_filter_hidden_not_error() -> None:
     snap = build_snapshot(
-        slots=[SlotSpec(name="tests.detail.sidebar", description="Detail sidebar")],
+        slots=[
+            SlotSpec(
+                name="tests.detail.sidebar",
+                description="Detail sidebar",
+                template="tests/contrib.html",
+            )
+        ],
         contributions=[
-            TemplateContribution(
+            Contribution(
                 id="testapp.widget_only",
                 slot="tests.detail.sidebar",
                 template="tests/contrib.html",
@@ -68,15 +78,15 @@ def test_permission_memoized_per_request() -> None:
     user.user_permissions.add(perm)
 
     snap = build_snapshot(
-        slots=[SlotSpec(name="tests.page.main", description="Main")],
+        slots=[SlotSpec(name="tests.page.main", description="Main", template="tests/contrib.html")],
         contributions=[
-            TemplateContribution(
+            Contribution(
                 id="testapp.p1",
                 slot="tests.page.main",
                 template="tests/contrib.html",
                 permissions=("testapp.view_widget",),
             ),
-            TemplateContribution(
+            Contribution(
                 id="testapp.p2",
                 slot="tests.page.main",
                 template="tests/contrib.html",

@@ -1,0 +1,5 @@
+{% for alert in alerts %}
+  <div class="card" style="border-left:4px solid {% if is_placeholder %}#16a34a{% else %}#dc2626{% endif %};background:{% if is_placeholder %}#f0fdf4{% else %}#fef2f2{% endif %};">
+    <strong>{{ alert.title }}:</strong> {{ alert.detail }}
+  </div>
+{% endfor %}

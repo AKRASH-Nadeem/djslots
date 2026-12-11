@@ -1,4 +1,4 @@
-"""Django system checks for djslots (E001-E013, W020, W040, W050, W060)."""
+"""Django system checks for djslots (E001-E003, E005-E011, W020, W030, W040, W060, W070)."""
 
 from __future__ import annotations
 
@@ -11,17 +11,17 @@ from typing import Any
 import django
 from django.apps import apps
 from django.conf import settings
-from django.core.checks import CheckMessage, Error, Tags, Warning, register
+from django.core.checks import CheckMessage, Error, Warning, register
 from django.template import TemplateDoesNotExist
 from django.template.loader import get_template
-from django.urls import NoReverseMatch, reverse
 
 from djslots import conf, registry
-from djslots.contributions import Action, Contribution, MenuItem, TemplateContribution
-from djslots.declarations import Stability
+from djslots.contributions import Contribution
+from djslots.declarations import RenderMode, Stability
+from djslots.versioning import version_matches
 
 _PERM_RE = re.compile(r"^[a-zA-Z0-9_]+\.[a-zA-Z0-9_]+$")
-_TAG_USAGE_RE = re.compile(r"\{%\s*(?:slot|slot_items|slot_menu)\s+[\"']([^\"']+)[\"']")
+_TAG_USAGE_RE = re.compile(r"\{%\s*slot\s+[\"']([^\"']+)[\"']")
 
 
 def _installed_app_labels() -> set[str]:
@@ -65,6 +65,35 @@ def _scan_template_slot_usages() -> set[str]:
     return found
 
 
+def _check_template_ref(
+    template_name: str,
+    *,
+    owner_label: str,
+    obj: Any,
+) -> list[CheckMessage]:
+    """Validate partial syntax (Django >= 6.0) and template existence (E009 / E003)."""
+    if "#" in template_name and django.VERSION < (6, 0):
+        return [
+            Error(
+                f"{owner_label} template {template_name!r} contains '#': "
+                "partial addressing requires Django >= 6.0.",
+                id="djslots.E009",
+                obj=obj,
+            )
+        ]
+    try:
+        get_template(template_name)
+    except TemplateDoesNotExist:
+        return [
+            Error(
+                f"{owner_label} template {template_name!r} not found.",
+                id="djslots.E003",
+                obj=obj,
+            )
+        ]
+    return []
+
+
 def _check_contribution_fields(
     c: Contribution,
     installed_labels: set[str],
@@ -94,49 +123,11 @@ def _check_contribution_fields(
                 )
             )
 
-    # E011: requires > API_VERSION
-    if c.requires is not None and c.requires > conf.API_VERSION:
-        messages.append(
-            Error(
-                f"Contribution {c.id!r} requires djslots API_VERSION {c.requires}, "
-                f"but installed API_VERSION is {conf.API_VERSION}.",
-                id="djslots.E011",
-                obj=c,
-            )
+    # E009 & E003: contribution template checks (when specified)
+    if c.template:
+        messages.extend(
+            _check_template_ref(c.template, owner_label=f"Contribution {c.id!r}", obj=c)
         )
-
-    # E012: before/after reserved
-    if c.before is not None or c.after is not None:
-        messages.append(
-            Error(
-                f"Contribution {c.id!r} sets reserved before/after fields.",
-                id="djslots.E012",
-                obj=c,
-            )
-        )
-
-    # E009 & E003: TemplateContribution checks
-    if isinstance(c, TemplateContribution):
-        if "#" in c.template and django.VERSION < (6, 0):
-            messages.append(
-                Error(
-                    f"Contribution {c.id!r} template {c.template!r} contains '#': "
-                    "partial addressing requires Django >= 6.0.",
-                    id="djslots.E009",
-                    obj=c,
-                )
-            )
-        else:
-            try:
-                get_template(c.template)
-            except TemplateDoesNotExist:
-                messages.append(
-                    Error(
-                        f"Contribution {c.id!r} template {c.template!r} not found.",
-                        id="djslots.E003",
-                        obj=c,
-                    )
-                )
 
     # W070: feature set without FEATURE_CHECKER
     if c.feature and conf.FEATURE_CHECKER is None:
@@ -149,47 +140,100 @@ def _check_contribution_fields(
             )
         )
 
-    # E013: Action.href scheme check
-    if isinstance(c, Action) and c.href:
-        lowered = c.href.strip().lower()
-        if not (
-            lowered.startswith("/")
-            or lowered.startswith("http://")
-            or lowered.startswith("https://")
-        ):
+    spec = snap.slots.get(c.slot)
+    if spec is not None:
+        # E011: per-slot contract version mismatch
+        if c.version is not None and not version_matches(spec.version, c.version):
             messages.append(
                 Error(
-                    f"Contribution {c.id!r} has unsafe Action.href {c.href!r}.",
-                    id="djslots.E013",
+                    f"Contribution {c.id!r} version constraint {c.version!r} does not match "
+                    f"slot {spec.name!r} version {spec.version}.",
+                    hint=(
+                        f"Update contribution {c.id!r} (and its 'version' constraint) "
+                        f"to support slot {spec.name!r} version {spec.version}."
+                    ),
+                    id="djslots.E011",
                     obj=c,
                 )
             )
 
-    # E005: kind allowed by SlotSpec.kinds
-    spec = snap.slots.get(c.slot)
-    if spec is not None:
-        if type(c) not in spec.kinds:
-            allowed = ", ".join(sorted(kind.__name__ for kind in spec.kinds))
+        # E005: template policy & render_mode contract checks
+        if c.template and not spec.allow_custom_template:
             hint = (
-                f"Use one of the allowed contribution kinds: {allowed}."
-                if allowed
-                else "This slot accepts no contribution kinds. Choose a compatible slot."
+                f"Remove 'template' from contribution {c.id!r} to use slot {spec.name!r}'s "
+                f"host template {spec.template!r}."
+                if spec.render_mode == RenderMode.AGGREGATE
+                else (
+                    f"Remove 'template' from contribution {c.id!r} to use slot "
+                    f"{spec.name!r}'s host template {spec.template!r}, or set "
+                    "allow_custom_template=True on the slot."
+                )
             )
             messages.append(
                 Error(
-                    f"Contribution {c.id!r} of kind {type(c).__name__} is not allowed "
-                    f"in slot {spec.name!r}.",
+                    f"Contribution {c.id!r} specifies custom template {c.template!r}, "
+                    f"which is disallowed by slot {spec.name!r}.",
                     hint=hint,
                     id="djslots.E005",
                     obj=c,
                 )
             )
+
+        if spec.render_mode in (RenderMode.LIST, RenderMode.AGGREGATE) and c.context_fn is None:
+            expected_ret = (
+                "list[dict]" if spec.render_mode == RenderMode.LIST else "dict or list[dict]"
+            )
+            messages.append(
+                Error(
+                    f"Contribution {c.id!r} in {spec.render_mode.value} slot {spec.name!r} "
+                    "requires 'context_fn'.",
+                    hint=(
+                        f"Provide a 'context_fn' returning {expected_ret} for "
+                        f"{spec.render_mode.value} slot {spec.name!r}."
+                    ),
+                    id="djslots.E005",
+                    obj=c,
+                )
+            )
+
         # W020: deprecated alias or DEPRECATED slot
-        if c.slot in snap.alias_to_canonical or spec.stability == Stability.DEPRECATED:
+        if c.slot in snap.alias_to_canonical:
             messages.append(
                 Warning(
-                    f"Contribution {c.id!r} targets deprecated slot or alias {c.slot!r}.",
+                    f"Contribution {c.id!r} targets deprecated alias {c.slot!r}; "
+                    f"use {spec.name!r} instead.",
+                    hint=f"Update contribution {c.id!r} to target slot={spec.name!r}.",
                     id="djslots.W020",
+                    obj=c,
+                )
+            )
+        elif spec.stability == Stability.DEPRECATED:
+            dep_in = f" (deprecated in {spec.deprecated_in})" if spec.deprecated_in else ""
+            repl = f"; use {spec.replacement!r} instead." if spec.replacement else "."
+            messages.append(
+                Warning(
+                    f"Contribution {c.id!r} targets deprecated slot {spec.name!r}{dep_in}{repl}",
+                    hint=(
+                        f"Migrate contribution {c.id!r} to {spec.replacement!r}."
+                        if spec.replacement
+                        else None
+                    ),
+                    id="djslots.W020",
+                    obj=c,
+                )
+            )
+
+        # W030: unacknowledged experimental slot
+        if spec.stability == Stability.EXPERIMENTAL and not c.allow_experimental:
+            messages.append(
+                Warning(
+                    f"Contribution {c.id!r} targets experimental slot {spec.name!r}; "
+                    "pass allow_experimental=True to acknowledge unstable contract.",
+                    hint=(
+                        f"Set allow_experimental=True on contribution {c.id!r} to acknowledge "
+                        f"that slot {spec.name!r} may change without deprecation."
+                    ),
+                    id="djslots.W030",
                     obj=c,
                 )
             )
@@ -199,7 +243,7 @@ def _check_contribution_fields(
 
 @register("djslots")
 def check_djslots(app_configs: Sequence[Any] | None = None, **kwargs: Any) -> list[CheckMessage]:
-    """Core djslots system checks (E001-E003, E005-E013, W020, W040, W060)."""
+    """Core djslots system checks (E001-E003, E005-E011, W020, W030, W040, W060, W070)."""
     messages: list[CheckMessage] = []
     snap = registry._snapshot
     installed_labels = _installed_app_labels()
@@ -219,13 +263,28 @@ def check_djslots(app_configs: Sequence[Any] | None = None, **kwargs: Any) -> li
             )
         )
 
-    # E008: duplicate slot declarations
+    # E008: duplicate slot declarations & alias collisions
     for _existing, dup in snap.duplicate_slots:
         messages.append(
             Error(
                 f"Duplicate slot declaration for {dup.name!r} with differing spec.",
+                hint=f"Ensure {dup.name!r} is declared only once across slots.py modules.",
                 id="djslots.E008",
                 obj=dup,
+            )
+        )
+
+    for colliding_name, existing_spec, colliding_spec in snap.alias_collisions:
+        messages.append(
+            Error(
+                f"Slot alias or name {colliding_name!r} on {colliding_spec.name!r} collides "
+                f"with slot {existing_spec.name!r}.",
+                hint=(
+                    f"Rename or remove colliding alias {colliding_name!r} on slot "
+                    f"{colliding_spec.name!r} (already claimed by {existing_spec.name!r})."
+                ),
+                id="djslots.E008",
+                obj=colliding_spec,
             )
         )
 
@@ -255,29 +314,11 @@ def check_djslots(app_configs: Sequence[Any] | None = None, **kwargs: Any) -> li
     for c in snap.by_id.values():
         messages.extend(_check_contribution_fields(c, installed_labels, snap))
 
-    # Per-slot placeholder checks (E003 / E009)
+    # Per-slot template checks (E003 / E009)
     for spec in snap.canonical_slots.values():
-        if isinstance(spec.placeholder, str) and spec.placeholder:
-            if "#" in spec.placeholder and django.VERSION < (6, 0):
-                messages.append(
-                    Error(
-                        f"Slot {spec.name!r} placeholder {spec.placeholder!r} contains '#': "
-                        "partial addressing requires Django >= 6.0.",
-                        id="djslots.E009",
-                        obj=spec,
-                    )
-                )
-            else:
-                try:
-                    get_template(spec.placeholder)
-                except TemplateDoesNotExist:
-                    messages.append(
-                        Error(
-                            f"Slot {spec.name!r} placeholder {spec.placeholder!r} not found.",
-                            id="djslots.E003",
-                            obj=spec,
-                        )
-                    )
+        messages.extend(
+            _check_template_ref(spec.template, owner_label=f"Slot {spec.name!r}", obj=spec)
+        )
 
     # W040: max_contributions exceeded
     for slot_name, spec in snap.canonical_slots.items():
@@ -307,42 +348,5 @@ def check_djslots(app_configs: Sequence[Any] | None = None, **kwargs: Any) -> li
                         obj=spec,
                     )
                 )
-
-    return messages
-
-
-@register("djslots", Tags.urls)
-def check_djslots_urls(
-    app_configs: Sequence[Any] | None = None, **kwargs: Any
-) -> list[CheckMessage]:
-    """URL reversibility checks for MenuItem and Action contributions (E004, W050)."""
-    messages: list[CheckMessage] = []
-    snap = registry._snapshot
-
-    for c in snap.by_id.values():
-        if not isinstance(c, (MenuItem, Action)):
-            continue
-        if not c.url_name:
-            continue
-        if c.url_args:
-            messages.append(
-                Warning(
-                    f"Contribution {c.id!r} url_name {c.url_name!r} has url_args; "
-                    "reversibility is unchecked at startup.",
-                    id="djslots.W050",
-                    obj=c,
-                )
-            )
-            continue
-        try:
-            reverse(c.url_name)
-        except NoReverseMatch:
-            messages.append(
-                Error(
-                    f"Contribution {c.id!r} url_name {c.url_name!r} could not be reversed.",
-                    id="djslots.E004",
-                    obj=c,
-                )
-            )
 
     return messages

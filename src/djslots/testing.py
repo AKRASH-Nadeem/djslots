@@ -10,13 +10,19 @@ from django.conf import settings
 from django.db import connection, connections
 from django.http import HttpRequest
 from django.template import Context
+from django.template.loader import get_template
 from django.test import RequestFactory
-from django.utils.safestring import SafeString
 
 from djslots import conf, registry
 from djslots.contributions import Contribution, SlotContext
-from djslots.declarations import SlotSpec
-from djslots.render import render_slot_debug, render_slot_prod
+from djslots.declarations import RenderMode, SlotSpec
+from djslots.render import (
+    _check_version_and_resolve_template,
+    _execute_list_render,
+    _normalize_item_batch,
+    render_slot_debug,
+    render_slot_prod,
+)
 
 _TESTING = False
 
@@ -31,7 +37,6 @@ def enable_testing_mode() -> None:
 def override_snapshot(snapshot: registry.Snapshot) -> Iterator[registry.Snapshot]:
     """Temporarily swap the frozen registry snapshot (tests only)."""
     if not getattr(settings, "DEBUG", False) and not _TESTING:
-        # Also allow if running under pytest
         import sys
 
         if "pytest" not in sys.modules:
@@ -107,15 +112,22 @@ def assert_no_lazy_queries(using: str = "default", max_queries: int = 0) -> Iter
 def assert_contribution_contract(
     contribution: Contribution,
     *,
+    spec: SlotSpec | None = None,
     request: HttpRequest | None = None,
     user: Any = None,
     max_queries: int = 0,
     **kwargs: Any,
 ) -> str:
-    """Assert a contribution renders cleanly, read-only, within budget, returning SafeString."""
+    """Assert a contribution renders cleanly, read-only, within budget, matching its slot spec."""
+    target_spec = spec if spec is not None else registry._snapshot.slots.get(contribution.slot)
     req = _make_request(request, user)
     context = Context({"request": req})
-    ctx = SlotContext(request=req, kwargs=kwargs, template_context=context)
+    ctx = SlotContext(
+        request=req,
+        kwargs=kwargs,
+        template_context=context,
+        slot_version=target_spec.version if target_spec is not None else 1,
+    )
 
     write_prefixes = ("INSERT", "UPDATE", "DELETE", "CREATE", "ALTER", "DROP", "REPLACE")
     executed: list[str] = []
@@ -129,10 +141,64 @@ def assert_contribution_contract(
             )
         return execute(sql, params, many, qctx)
 
-    from djslots.render import _render_single_contribution
-
     with connection.execute_wrapper(_guard):
-        html = _render_single_contribution(contribution, ctx, context, contribution.slot)
+        if target_spec is not None and target_spec.render_mode == RenderMode.LIST:
+            rendered = _execute_list_render(
+                contribution, target_spec, ctx, context, contribution.slot
+            )
+            html = rendered or ""
+        elif target_spec is not None and target_spec.render_mode == RenderMode.AGGREGATE:
+            if contribution.version is not None:
+                from djslots.versioning import version_matches
+
+                if not version_matches(target_spec.version, contribution.version):
+                    raise ValueError(
+                        f"Contribution {contribution.id!r} version {contribution.version!r} "
+                        f"does not match slot {target_spec.name!r} version {target_spec.version}."
+                    )
+            if contribution.template:
+                raise ValueError(
+                    f"Contribution {contribution.id!r} cannot specify custom template in "
+                    f"AGGREGATE slot {target_spec.name!r}."
+                )
+            if contribution.context_fn is None:
+                raise ValueError(
+                    f"Contribution {contribution.id!r} in AGGREGATE slot {target_spec.name!r} "
+                    "requires 'context_fn'."
+                )
+            items = _normalize_item_batch(contribution.context_fn(ctx), contribution)
+            for item in items:
+                if not isinstance(item, dict):
+                    raise TypeError(
+                        f"Contribution {contribution.id!r} batch element must be dict, "
+                        f"got {type(item).__name__}."
+                    )
+                if target_spec.validator is not None:
+                    target_spec.validator(item)  # type: ignore[arg-type]
+            if not items:
+                html = ""
+            else:
+                tpl = get_template(target_spec.template).template  # type: ignore[attr-defined]
+                with context.push(
+                    {target_spec.items_key: items, "slot_ctx": ctx, "is_placeholder": False}
+                ):
+                    html = str(tpl.render(context))
+        else:
+            tpl = _check_version_and_resolve_template(contribution, target_spec, contribution.slot)
+            raw = contribution.context_fn(ctx) if contribution.context_fn is not None else {}
+            items = _normalize_item_batch(raw, contribution)
+            parts: list[str] = []
+            for item in items:
+                if not isinstance(item, dict):
+                    raise TypeError(
+                        f"Contribution {contribution.id!r} batch element must be dict, "
+                        f"got {type(item).__name__}."
+                    )
+                if target_spec is not None and target_spec.validator is not None:
+                    target_spec.validator(item)  # type: ignore[arg-type]
+                with context.push({**item, "slot_ctx": ctx, "is_placeholder": False}):
+                    parts.append(str(tpl.render(context)))
+            html = "".join(parts)
 
     if len(executed) > max_queries:
         raise AssertionError(
@@ -141,12 +207,4 @@ def assert_contribution_contract(
         )
 
     assert isinstance(html, str), f"Expected str output, got {type(html).__name__}"
-    # Verify SafeString when CallableContribution
-    from djslots.contributions import CallableContribution
-
-    if isinstance(contribution, CallableContribution):
-        raw = contribution.render(ctx)
-        assert isinstance(raw, SafeString), (
-            f"CallableContribution {contribution.id!r} must return SafeString"
-        )
     return html

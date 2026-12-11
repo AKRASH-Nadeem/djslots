@@ -12,12 +12,9 @@ from django.template import Context
 from django.test import RequestFactory
 
 from djslots import (
-    Action,
-    MenuGroup,
-    MenuItem,
+    Contribution,
     SlotContext,
     SlotSpec,
-    TemplateContribution,
     declare,
 )
 from djslots.registry import (
@@ -34,17 +31,13 @@ from tests.testapp.models import Widget
 
 def test_registry_builder_edges() -> None:
     builder = RegistryBuilder()
-    spec = SlotSpec(name="tests.edge.slot", description="Edge")
+    spec = SlotSpec(name="tests.edge.slot", description="Edge", template="tests/contrib.html")
     builder.add_slot(spec)
     # Identical duplicate spec is idempotent (not added to duplicate_slots)
     builder.add_slot(spec)
 
-    c1 = TemplateContribution(
-        id="testapp.dup", slot="tests.edge.slot", template="tests/contrib.html"
-    )
-    c2 = TemplateContribution(
-        id="testapp.dup", slot="tests.edge.slot", template="tests/contrib.html"
-    )
+    c1 = Contribution(id="testapp.dup", slot="tests.edge.slot", template="tests/contrib.html")
+    c2 = Contribution(id="testapp.dup", slot="tests.edge.slot", template="tests/contrib.html")
     builder.add_contribution(c1)
     builder.add_contribution(c2)
 
@@ -67,7 +60,7 @@ def test_registry_builder_edges() -> None:
         reg._builder = None
         assert finalize_discovery() is EMPTY_SNAPSHOT
         b = begin_discovery()
-        declare(SlotSpec(name="tests.temp.slot", description="Temp"))
+        declare(SlotSpec(name="tests.temp.slot", description="Temp", template="tests/contrib.html"))
         s = finalize_discovery()
         assert "tests.temp.slot" in s.slots
         assert b.closed is True
@@ -83,7 +76,7 @@ def test_visibility_all_branches() -> None:
 
     ctx_no_user = SlotContext(request=req_no_user, kwargs={}, template_context=Context({}))
 
-    c_perm = TemplateContribution(
+    c_perm = Contribution(
         id="testapp.perm_req",
         slot="tests.page.main",
         template="tests/contrib.html",
@@ -107,7 +100,7 @@ def test_visibility_all_branches() -> None:
         ("PERMISSION_DENIED:testapp.view_widget",),
     )
 
-    c_model = TemplateContribution(
+    c_model = Contribution(
         id="testapp.model_req",
         slot="tests.page.main",
         template="tests/contrib.html",
@@ -115,7 +108,7 @@ def test_visibility_all_branches() -> None:
     )
     assert explain_visibility(c_model, ctx_anon) == (False, ("MODEL_MISMATCH",))
 
-    c_pred_false = TemplateContribution(
+    c_pred_false = Contribution(
         id="testapp.pred_false",
         slot="tests.page.main",
         template="tests/contrib.html",
@@ -124,7 +117,7 @@ def test_visibility_all_branches() -> None:
     assert is_visible(c_pred_false, ctx_anon) is False
     assert explain_visibility(c_pred_false, ctx_anon) == (False, ("PREDICATE_FALSE",))
 
-    c_pred_true = TemplateContribution(
+    c_pred_true = Contribution(
         id="testapp.pred_true",
         slot="tests.page.main",
         template="tests/contrib.html",
@@ -148,30 +141,34 @@ def test_visibility_all_branches() -> None:
 
 def test_declarations_and_contributions_validation() -> None:
     with pytest.raises(ValueError, match="Invalid slot name"):
-        SlotSpec(name="badname", description="Nope")
+        SlotSpec(name="badname", description="Nope", template="tests/contrib.html")
     with pytest.raises(ValueError, match="non-empty description"):
-        SlotSpec(name="tests.valid.name", description="   ")
+        SlotSpec(name="tests.valid.name", description="   ", template="tests/contrib.html")
+    with pytest.raises(ValueError, match="non-empty 'template'"):
+        SlotSpec(name="tests.no.tpl", description="Bad", template="")
     spec = SlotSpec(
         name="tests.valid.name",
         description="Valid",
-        kinds=[Action],  # type: ignore[arg-type]
+        template="tests/contrib.html",
         context={"object": Widget},
     )
-    assert isinstance(spec.kinds, frozenset)
+    assert spec.context["object"] is Widget
 
-    with pytest.raises(NotImplementedError):
-        MenuItem(
-            id="testapp.m",
-            slot="tests.valid.name",
-            label="M",
-            url_name="home",
-            before=None,
-            after="x",
-        )  # type: ignore[arg-type]
-    with pytest.raises(ValueError, match="requires either 'url_name' or 'href'"):
-        Action(id="testapp.a", slot="tests.valid.name", label="A")
-    with pytest.raises(ValueError, match=r"Action\.method"):
-        Action(id="testapp.a", slot="tests.valid.name", label="A", href="/x", method="put")  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="non-empty 'template'"):
+        SlotSpec(
+            name="tests.no.tpl",
+            description="Bad",
+            template="   ",
+            allow_custom_template=False,
+        )
+
+    with pytest.raises(TypeError, match="validator must be callable"):
+        SlotSpec(
+            name="tests.bad.val",
+            description="Bad",
+            template="tests/contrib.html",
+            validator="nope",  # type: ignore[arg-type]
+        )
 
     # SlotContext __getitem__ and get
     ctx = SlotContext(
@@ -186,9 +183,9 @@ def test_declarations_and_contributions_validation() -> None:
 
 def test_commands_text_and_json_formats() -> None:
     snap = build_snapshot(
-        slots=[SlotSpec(name="tests.page.main", description="Main")],
+        slots=[SlotSpec(name="tests.page.main", description="Main", template="tests/contrib.html")],
         contributions=[
-            MenuGroup(id="testapp.g", slot="tests.page.main", label="G", slug="g"),
+            Contribution(id="testapp.g", slot="tests.page.main", template="tests/contrib.html"),
         ],
     )
     with override_snapshot(snap):

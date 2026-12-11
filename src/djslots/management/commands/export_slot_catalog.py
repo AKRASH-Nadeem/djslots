@@ -42,9 +42,16 @@ class Command(BaseCommand):
                 {
                     "name": spec.name,
                     "description": spec.description,
+                    "version": spec.version,
+                    "render_mode": spec.render_mode.value,
+                    "items_key": spec.items_key,
+                    "template": spec.template,
+                    "allow_custom_template": spec.allow_custom_template,
+                    "has_validator": spec.validator is not None,
                     "stability": spec.stability.value,
                     "since": spec.since,
-                    "kinds": sorted(k.__name__ for k in spec.kinds),
+                    "deprecated_in": spec.deprecated_in,
+                    "replacement": spec.replacement,
                     "context": {k: v.__name__ for k, v in sorted(spec.context.items())},
                     "aliases": list(spec.aliases),
                     "max_contributions": spec.max_contributions,
@@ -59,12 +66,12 @@ class Command(BaseCommand):
         if not entries:
             lines.append("_No slots declared._")
         else:
-            lines.append("| Slot | Stability | Since | Kinds | Description |")
-            lines.append("|---|---|---|---|---|")
+            lines.append("| Slot | Version | Mode | Stability | Template | Description |")
+            lines.append("|---|---|---|---|---|---|")
             for e in entries:
-                kinds_str = ", ".join(e["kinds"])
+                tpl_str = f"`{e['template']}`" if e["template"] else "custom"
                 lines.append(
-                    f"| `{e['name']}` | {e['stability']} | {e['since']} "
-                    f"| {kinds_str} | {e['description']} |"
+                    f"| `{e['name']}` | v{e['version']} | {e['render_mode']} "
+                    f"| {e['stability']} | {tpl_str} | {e['description']} |"
                 )
         self.stdout.write("\n".join(lines))

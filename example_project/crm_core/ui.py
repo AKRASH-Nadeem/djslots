@@ -1,50 +1,69 @@
-"""Core navigation contributions for crm_core."""
+"""Core navigation and dashboard KPI contributions for crm_core."""
 
 from __future__ import annotations
 
-from djslots import MenuItem, TemplateContribution, contribute
+from django.db.models import Count
+from django.urls import reverse
+
+from crm_core.models import Customer
+from djslots import Contribution, SlotContext, contribute
+
+
+def _nav_items(ctx: SlotContext) -> list[dict[str, object]]:
+    path = ctx.request.path
+    dash_url = reverse("crm_core:dashboard")
+    cust_url = reverse("crm_core:customer_list")
+    return [
+        {"label": "Dashboard", "url": dash_url, "active": path == dash_url},
+        {"label": "Customers", "url": cust_url, "active": path.startswith(cust_url)},
+    ]
+
+
+def _kpi_batch(ctx: SlotContext) -> list[dict[str, object]]:
+    rows = Customer.objects.values("status").annotate(total=Count("id"))
+    counts = {row["status"]: row["total"] for row in rows}
+    active_count = counts.get("Active", 0)
+    past_due_count = counts.get("Past Due", 0)
+    total_count = active_count + past_due_count
+    ver_suffix = f" (v{ctx.slot_version})" if ctx.slot_version >= 2 else ""
+    return [
+        {
+            "title": f"Total Subscribers{ver_suffix}",
+            "value": str(total_count),
+            "subtitle": "Queried live via ORM Count()",
+        },
+        {"title": "Active Plans", "value": str(active_count), "color": "#16a34a"},
+        {"title": "Past Due", "value": str(past_due_count), "color": "#dc2626"},
+    ]
+
 
 contribute(
-    MenuItem(
-        id="crm_core.nav_dashboard",
+    Contribution(
+        id="crm_core.nav_main",
         slot="crm.nav.main",
-        label="Dashboard",
-        url_name="crm_core:dashboard",
-        icon="home",
+        context_fn=_nav_items,
         weight=10,
     )
 )
 contribute(
-    MenuItem(
-        id="crm_core.nav_customers",
-        slot="crm.nav.main",
-        label="Customers",
-        url_name="crm_core:customer_list",
-        icon="users",
-        weight=20,
-    )
-)
-contribute(
-    TemplateContribution(
-        id="crm_core.sub_card_total",
+    Contribution(
+        id="crm_core.subscriber_kpis_batch",
         slot="crm.dashboard.subscriber_cards",
-        template="crm_core/partials/subscriber_cards.html#card_total",
+        context_fn=_kpi_batch,
+        version=">=1, <=2",
         weight=10,
     )
 )
 contribute(
-    TemplateContribution(
-        id="crm_core.sub_card_active",
-        slot="crm.dashboard.subscriber_cards",
-        template="crm_core/partials/subscriber_cards.html#card_active",
-        weight=20,
-    )
-)
-contribute(
-    TemplateContribution(
-        id="crm_core.sub_card_past_due",
-        slot="crm.dashboard.subscriber_cards",
-        template="crm_core/partials/subscriber_cards.html#card_past_due",
-        weight=30,
+    Contribution(
+        id="crm_core.legacy_banner_notice",
+        slot="crm.dashboard.legacy_banner",
+        context_fn=lambda _ctx: {
+            "message": (
+                "Using deprecated slot crm.dashboard.legacy_banner "
+                "(migrate to crm.dashboard.widgets)."
+            )
+        },
+        weight=10,
     )
 )

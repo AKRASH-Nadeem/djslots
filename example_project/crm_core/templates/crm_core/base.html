@@ -27,33 +27,33 @@
   <aside>
     <h2>ISP CRM</h2>
     <nav>
-      {% slot_menu "crm.nav.main" as nav_tree %}
-      <ul>
-        {% for entry in nav_tree %}
-          {% if entry.children %}
-            <li class="nav-group">{{ entry.label }}</li>
-            {% for child in entry.children %}
-              <li><a href="{{ child.url }}" class="{% if child.active %}active{% endif %}">{{ child.label }}</a></li>
-            {% endfor %}
-          {% else %}
-            <li><a href="{{ entry.url }}" class="{% if entry.active %}active{% endif %}">{{ entry.label }}</a></li>
-          {% endif %}
-        {% endfor %}
-      </ul>
+      {% slot "crm.nav.main" %}
     </nav>
-    <p style="margin-top:2rem;font-size:0.75rem;color:#64748b;">
+    <div style="margin-top:1.5rem;padding-top:1rem;border-top:1px solid #1e293b;font-size:0.75rem;color:#94a3b8;">
+      <div style="margin-bottom:0.35rem;"><strong>Persona:</strong> <span style="color:#f8fafc;">{{ request.demo_persona|default:"superuser" }}</span></div>
+      <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:0.6rem;">
+        <a href="?persona=superuser" style="color:#38bdf8;">Superuser</a> &middot;
+        <a href="?persona=billing" style="color:#38bdf8;">Billing</a> &middot;
+        <a href="?persona=support" style="color:#38bdf8;">Support</a> &middot;
+        <a href="?persona=viewer" style="color:#38bdf8;">Viewer</a>
+      </div>
+      <div style="margin-bottom:0.6rem;">
+        <strong>SLA Flag:</strong>
+        {% if request.sla_feature %}
+          <a href="?sla_feature=0" style="color:#4ade80;">ON (disable)</a>
+        {% else %}
+          <a href="?sla_feature=1" style="color:#f87171;">OFF (enable)</a>
+        {% endif %}
+      </div>
       <a href="?slots=1" style="color:#38bdf8;">Overlay ON</a> &middot;
       <a href="/__djslots__/" style="color:#38bdf8;">Inspector</a>
-    </p>
+    </div>
   </aside>
   <main>
     <header>
       <h1 style="margin:0;font-size:1.5rem;">{{ page_title }}</h1>
       <div>
-        {% slot_items "crm.page.header.actions" as header_actions %}
-        {% for act in header_actions %}
-          <a class="btn" href="{{ act.url }}">{{ act.label }}</a>
-        {% endfor %}
+        {% slot "crm.page.header.actions" %}
       </div>
     </header>
     {% block content %}{% endblock %}

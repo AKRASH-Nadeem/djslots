@@ -12,13 +12,8 @@ from django.core.management import call_command
 from django.db import DatabaseError, connection, transaction
 from django.test import Client, override_settings
 
-from djslots import (
-    Action,
-    MenuItem,
-    SlotSpec,
-    TemplateContribution,
-)
-from djslots.checks import check_djslots, check_djslots_urls
+from djslots import Contribution, RenderMode, SlotSpec, Stability
+from djslots.checks import check_djslots
 from djslots.discovery import discover_and_freeze
 from djslots.testing import build_snapshot, override_snapshot
 
@@ -27,77 +22,100 @@ def test_system_checks_errors_and_warnings() -> None:
     snap = build_snapshot(
         slots=[
             SlotSpec(
-                name="tests.only.actions",
-                description="Actions only",
-                kinds=frozenset({Action}),
+                name="tests.host.only",
+                description="Host template only",
+                template="tests/contrib.html",
+                allow_custom_template=False,
+                version=2,
                 max_contributions=1,
             ),
-            SlotSpec(name="tests.only.actions", description="Different spec!"),  # E008
+            SlotSpec(
+                name="tests.host.only",
+                description="Different spec!",
+                template="tests/contrib.html",
+            ),  # E008
+            SlotSpec(
+                name="tests.exp.slot",
+                description="Experimental slot",
+                template="tests/contrib.html",
+                stability=Stability.EXPERIMENTAL,
+            ),
+            SlotSpec(
+                name="tests.list.slot",
+                description="List slot",
+                template="tests/contrib.html",
+                render_mode=RenderMode.LIST,
+            ),
+            SlotSpec(
+                name="tests.missing.slot_tpl",
+                description="Missing slot template",
+                template="tests/missing_slot_tpl.html",
+            ),
         ],
         contributions=[
             # E001: undeclared slot
-            TemplateContribution(
+            Contribution(
                 id="testapp.undeclared",
                 slot="tests.does.not_exist",
                 template="tests/contrib.html",
             ),
-            TemplateContribution(
+            Contribution(
                 id="testapp.typo",
-                slot="tests.only.actons",
+                slot="tests.host.onli",
                 template="tests/contrib.html",
             ),
-            # E003: missing template, E005: wrong kind, E006: bad perm,
-            # E007: bad id prefix, E011: requires > API_VERSION
-            TemplateContribution(
+            # E003: missing template, E005: custom template disallowed, E006: bad perm,
+            # E007: bad id prefix, E011: version mismatch (pinned to 1, slot is 2)
+            Contribution(
                 id="unknownapp.bad",
-                slot="tests.only.actions",
+                slot="tests.host.only",
                 template="tests/missing_template.html",
                 permissions=("invalid_perm_format",),
-                requires=999,
+                version=1,
             ),
-            # E004: bad url_name
-            Action(
-                id="testapp.bad_url",
-                slot="tests.only.actions",
-                label="Bad URL",
-                url_name="nonexistent_url_name",
+            # W040: pushes tests.host.only to 2 > max_contributions=1
+            Contribution(
+                id="testapp.valid_host",
+                slot="tests.host.only",
+                version=">=1, <=2",
             ),
-            # W050: url_args unchecked, also pushes count to 2 > max_contributions=1 (W040)
-            MenuItem(
-                id="testapp.args_url",
-                slot="tests.only.actions",
-                label="Detail",
-                url_name="item_detail",
-                url_args=(1,),
+            # W030: experimental slot without allow_experimental=True
+            Contribution(
+                id="testapp.exp_unack",
+                slot="tests.exp.slot",
+                template="tests/contrib.html",
+            ),
+            # E005: LIST slot requires context_fn
+            Contribution(
+                id="testapp.list_no_fn",
+                slot="tests.list.slot",
             ),
         ],
     )
 
     with override_snapshot(snap):
         core_msgs = check_djslots()
-        url_msgs = check_djslots_urls()
 
-    ids = {m.id for m in core_msgs + url_msgs}
+    ids = {m.id for m in core_msgs}
     assert "djslots.E001" in ids
     assert "djslots.E003" in ids
-    assert "djslots.E004" in ids
     assert "djslots.E005" in ids
     assert "djslots.E006" in ids
     assert "djslots.E007" in ids
     assert "djslots.E008" in ids
     assert "djslots.E011" in ids
-    assert "djslots.W050" in ids
+    assert "djslots.W030" in ids
+    assert "djslots.W040" in ids
 
     hints = {(m.id, m.obj.id): m.hint for m in core_msgs if m.obj and hasattr(m.obj, "id")}
     assert hints["djslots.E001", "testapp.undeclared"] is None
     assert (
-        hints["djslots.E001", "testapp.typo"]
-        == "Did you mean the declared slot 'tests.only.actions'?"
+        hints["djslots.E001", "testapp.typo"] == "Did you mean the declared slot 'tests.host.only'?"
     )
-    assert (
-        hints["djslots.E005", "unknownapp.bad"]
-        == "Use one of the allowed contribution kinds: Action."
-    )
+    assert "host template 'tests/contrib.html'" in (hints["djslots.E005", "unknownapp.bad"] or "")
+    assert "Provide a 'context_fn'" in (hints["djslots.E005", "testapp.list_no_fn"] or "")
+    assert "version 2" in (hints["djslots.E011", "unknownapp.bad"] or "")
+    assert "allow_experimental=True" in (hints["djslots.W030", "testapp.exp_unack"] or "")
 
 
 def test_request_context_processor_check_points_to_settings() -> None:
@@ -128,14 +146,24 @@ def test_discovery_error_retains_original_exception() -> None:
 def test_management_commands() -> None:
     snap = build_snapshot(
         slots=[
-            SlotSpec(name="tests.page.main", description="Main page slot"),
-            SlotSpec(name="tests.unused.slot", description="Unused slot"),
+            SlotSpec(
+                name="tests.page.main",
+                description="Main page slot",
+                template="tests/contrib.html",
+                version=2,
+            ),
+            SlotSpec(
+                name="tests.unused.slot",
+                description="Unused slot",
+                template="tests/contrib.html",
+            ),
         ],
         contributions=[
-            TemplateContribution(
+            Contribution(
                 id="testapp.c1",
                 slot="tests.page.main",
                 template="tests/contrib.html",
+                version=2,
             )
         ],
     )
@@ -144,6 +172,9 @@ def test_management_commands() -> None:
         call_command("list_slots", "--json", stdout=out_json)
         data = json.loads(out_json.getvalue())
         assert [d["name"] for d in data] == ["tests.page.main", "tests.unused.slot"]
+        assert data[0]["version"] == 2
+        assert data[0]["render_mode"] == "item"
+        assert data[0]["contributions"][0]["version"] == 2
 
         out_unused = StringIO()
         call_command("list_slots", "--unused", "--json", stdout=out_unused)
@@ -152,7 +183,7 @@ def test_management_commands() -> None:
 
         out_md = StringIO()
         call_command("export_slot_catalog", "--format", "md", "--stable-only", stdout=out_md)
-        assert "| `tests.page.main` |" in out_md.getvalue()
+        assert "| `tests.page.main` | v2 | item |" in out_md.getvalue()
 
         out_check = StringIO()
         call_command("check_slots", stdout=out_check)
@@ -167,7 +198,9 @@ def test_inspector_view_debug_gate() -> None:
     with override_settings(DEBUG=True):
         resp = client.get("/__djslots__/")
         assert resp.status_code == 200
-        assert "djslots Inspector" in resp.content.decode()
+        body = resp.content.decode()
+        assert "djslots Inspector" in body
+        assert "v1 &middot; item" in body
 
 
 @pytest.mark.skipif(
@@ -185,6 +218,5 @@ def test_postgres_failed_query_in_atomic() -> None:
     with transaction.atomic():
         with pytest.raises(DatabaseError), connection.cursor() as cur:
             cur.execute("SELECT * FROM nonexistent_table_djslots")
-        # Subsequent query inside the same atomic block fails with TransactionManagementError
         with connection.cursor() as cur:
             cur.execute("SELECT 1")
