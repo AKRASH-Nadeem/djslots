@@ -137,3 +137,15 @@ declare(
 - In `?slots=1` DEBUG overlay, deprecated slots highlight in **amber** and experimental slots highlight in **purple**, displaying the migration target in the hover popover:
 
 ![DEBUG overlay popover showing deprecated slot version, stability, and migration target](../assets/demo-overlay-popover.png)
+
+## Canary rollout of a new slot contract
+
+Combine `{% slot ... version=... %}` with a lazy context processor backed by `django-waffle` or `django-rules` to roll out a new contract version (`version=3`) to staff or beta users without affecting the default (`version=2`):
+
+```django
+{% slot "crm.dashboard.subscriber_cards" version=slot_versions.subscriber_cards %}
+```
+
+- When `slot_versions.subscriber_cards` evaluates to `None`, `djslots` renders the default (`v2` `STABLE`).
+- When the flag or preview permission is active, it evaluates to `3`, rendering `v3` (`EXPERIMENTAL`) and only contributions whose `version` range includes `3`.
+- **Parity rule:** While a canary runs, ensure every contribution users expect on `v2` includes `3` in its `version` range (e.g., `version=">=2, <=3"`), and always pin third-party plugin contributions so promoting `v3` to `STABLE` does not silently move unpinned plugins.

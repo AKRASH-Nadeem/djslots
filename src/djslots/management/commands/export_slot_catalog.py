@@ -69,7 +69,7 @@ class Command(BaseCommand):
             lines.append("| Slot | Version | Mode | Stability | Template | Description |")
             lines.append("|---|---|---|---|---|---|")
             for e in entries:
-                tpl_str = f"`{e['template']}`" if e["template"] else "custom"
+                tpl_str = f"`{e['template']}`"
                 lines.append(
                     f"| `{e['name']}` | v{e['version']} | {e['render_mode']} "
                     f"| {e['stability']} | {tpl_str} | {e['description']} |"

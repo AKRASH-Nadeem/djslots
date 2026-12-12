@@ -1,11 +1,34 @@
 <div class="card">
-  <h3>Recent Tickets ({{ tickets|length }})</h3>
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.4rem;">
+    <h3 style="margin:0;">Recent Tickets ({{ page_obj.paginator.count }})</h3>
+    {% if page_obj.paginator.num_pages > 1 %}
+      <small style="color:#64748b;">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</small>
+    {% endif %}
+  </div>
   {% if tickets %}
     <ul style="margin:0;padding-left:1.1rem;color:#334155;">
       {% for t in tickets %}
         <li>{{ t.subject }} <small style="color:#64748b;">[{{ t.priority }}]</small></li>
       {% endfor %}
     </ul>
+    {% if page_obj.paginator.num_pages > 1 %}
+      <div style="display:flex;gap:8px;margin-top:0.5rem;font-size:12px;">
+        {% if page_obj.has_previous %}
+          <a href="?tpage={{ page_obj.previous_page_number }}"
+             hx-get="{% url 'tickets:customer_panel' customer.pk %}?tpage={{ page_obj.previous_page_number }}"
+             hx-target="#tickets-lazy-panel-{{ customer.pk }}"
+             hx-swap="innerHTML"
+             style="color:#0284c7;">&lsaquo; Prev</a>
+        {% endif %}
+        {% if page_obj.has_next %}
+          <a href="?tpage={{ page_obj.next_page_number }}"
+             hx-get="{% url 'tickets:customer_panel' customer.pk %}?tpage={{ page_obj.next_page_number }}"
+             hx-target="#tickets-lazy-panel-{{ customer.pk }}"
+             hx-swap="innerHTML"
+             style="color:#0284c7;">Next &rsaquo;</a>
+        {% endif %}
+      </div>
+    {% endif %}
   {% else %}
     <p style="margin:0;color:#475569;">No open tickets for {{ customer.name }}.</p>
   {% endif %}

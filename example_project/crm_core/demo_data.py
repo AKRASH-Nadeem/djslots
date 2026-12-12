@@ -6,6 +6,8 @@ from datetime import date
 
 from django.contrib.auth.models import Permission, User
 from django.contrib.contenttypes.models import ContentType
+from guardian.shortcuts import assign_perm
+from waffle.models import Flag
 
 from billing.models import Invoice
 from crm_core.models import Customer, EquipmentNote
@@ -13,8 +15,12 @@ from tickets.models import SupportTicket
 
 
 def ensure_demo_data() -> None:
-    """Seed customers, invoices, tickets, and demo persona users if missing."""
-    if Customer.objects.exists() and User.objects.filter(username="demo_billing").exists():
+    """Seed customers, invoices, tickets, flags, and demo persona users if missing."""
+    if (
+        Customer.objects.exists()
+        and User.objects.filter(username="demo_billing").exists()
+        and Flag.objects.filter(name="kpi_cards_v3").exists()
+    ):
         return
 
     c1, _ = Customer.objects.get_or_create(
@@ -127,3 +133,11 @@ def ensure_demo_data() -> None:
         v_user.set_unusable_password()
         v_user.save()
     v_user.user_permissions.clear()
+
+    # Seed django-waffle flags
+    Flag.objects.get_or_create(name="kpi_cards_v3", defaults={"everyone": False})
+    Flag.objects.get_or_create(name="billing_mrr_trend", defaults={"everyone": True})
+    Flag.objects.get_or_create(name="waffle_percent_demo", defaults={"percent": 50})
+
+    # Seed django-guardian object-level permission for demo_support on Acme Fiber Co. (c1) only
+    assign_perm("crm_core.change_customer", s_user, c1)

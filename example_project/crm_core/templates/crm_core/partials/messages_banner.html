@@ -1,0 +1,5 @@
+{% for message in messages %}
+<div class="card" style="background:#ecfdf5;border-color:#6ee7b7;color:#065f46;padding:0.6rem 1rem;margin-bottom:0.75rem;">
+  <strong>{{ message.tags|default:"info"|title }}</strong>: {{ message }}
+</div>
+{% endfor %}

@@ -1,0 +1,12 @@
+# Requirements for running and testing example_project (ISP CRM demo)
+djslots>=0.4.0
+Django>=5.2
+
+# Third-party integrations demonstrated in example_project
+django-htmx>=1.20
+django-waffle>=4.0
+django-flags>=5.0
+django-constance>=4.0
+django-guardian>=2.4
+rules>=3.3
+openfeature-sdk>=0.7

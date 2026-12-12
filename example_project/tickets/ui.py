@@ -1,11 +1,17 @@
-"""Tickets UI contributions with ORM queries, permissions, and feature-flag gating."""
+"""Tickets UI contributions: ORM queries, HTMX lazy panels, django-rules, and feature gating."""
 
 from __future__ import annotations
 
+import django
 from django.urls import reverse
 
 from djslots import Contribution, SlotContext, contribute
+from tickets.forms import QuickTicketForm
 from tickets.models import SupportTicket
+
+
+def _tpl(partial_name: str, fallback: str) -> str:
+    return f"tickets/partials/slots.html#{partial_name}" if django.VERSION >= (6, 0) else fallback
 
 
 def _tickets_nav_open(ctx: SlotContext) -> dict[str, object]:
@@ -15,6 +21,8 @@ def _tickets_nav_open(ctx: SlotContext) -> dict[str, object]:
         "url": open_url,
         "group": "Support",
         "active": ctx.request.path == open_url,
+        "rank": 200,
+        "rank_b": 20,
     }
 
 
@@ -24,13 +32,9 @@ def _tickets_nav_sla(ctx: SlotContext) -> dict[str, object]:
         "label": "SLA Breaches",
         "url": sla_url,
         "active": ctx.request.path == sla_url,
+        "rank": 210,
+        "rank_b": 30,
     }
-
-
-def _customer_tickets_ctx(ctx: SlotContext) -> dict[str, object]:
-    customer = ctx["object"]
-    open_tickets = list(SupportTicket.objects.filter(customer=customer, is_open=True)[:5])
-    return {"customer": customer, "tickets": open_tickets}
 
 
 def _activity_events_ctx(_ctx: SlotContext) -> list[dict[str, object]]:
@@ -81,11 +85,47 @@ contribute(
     Contribution(
         id="tickets.customer_panel",
         slot="crm.customer.detail.sidebar",
-        template="tickets/customer_panel.html",
+        template="tickets/partials/customer_panel_lazy.html",
         permissions=("tickets.view_supportticket",),
         models=("crm_core.customer",),
-        context_fn=_customer_tickets_ctx,
+        context_fn=lambda ctx: {
+            "dom_id": f"tickets-lazy-panel-{ctx['object'].pk}",
+            "panel_url": reverse("tickets:customer_panel", args=[ctx["object"].pk]),
+        },
         weight=200,
+    )
+)
+contribute(
+    Contribution(
+        id="tickets.quick_ticket_form",
+        slot="crm.customer.detail.sidebar",
+        template="tickets/partials/quick_ticket_form.html",
+        permissions=("tickets.add_supportticket",),
+        models=("crm_core.customer",),
+        context_fn=lambda ctx: {
+            "form": QuickTicketForm(),
+            "action_url": reverse("tickets:quick_create", args=[ctx["object"].pk]),
+        },
+        weight=210,
+    )
+)
+contribute(
+    Contribution(
+        id="tickets.quick_escalate_hx",
+        slot="crm.customer.detail.hx_actions",
+        permissions=("crm_core.escalate_customer",),
+        models=("crm_core.customer",),
+        visible=lambda ctx: ctx.request.user.has_perm("crm_core.escalate_customer", ctx["object"]),
+        context_fn=lambda ctx: {
+            "label": "Quick Escalate (HTMX + Rules)",
+            "url": reverse("tickets:quick_escalate", args=[ctx["object"].pk]),
+            "method": "post",
+            "target": "#toast-region",
+            "swap": "beforeend",
+            "vals": {"source": "detail_hx_bar"},
+            "style": "background:#b91c1c;",
+        },
+        weight=20,
     )
 )
 contribute(
@@ -122,7 +162,7 @@ contribute(
     Contribution(
         id="tickets.dropdown_new_ticket",
         slot="crm.customer.detail.dropdown_actions",
-        template="tickets/partials/slots.html#dropdown_new_ticket",
+        template=_tpl("dropdown_new_ticket", "tickets/partials/dropdown_new_ticket.html"),
         permissions=("tickets.add_supportticket",),
         weight=10,
     )
@@ -131,7 +171,7 @@ contribute(
     Contribution(
         id="tickets.row_ticket_btn",
         slot="crm.customer.list.inline_actions",
-        template="tickets/partials/slots.html#row_ticket_btn",
+        template=_tpl("row_ticket_btn", "tickets/partials/row_ticket_btn.html"),
         permissions=("tickets.add_supportticket",),
         weight=20,
     )

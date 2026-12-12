@@ -9,4 +9,5 @@ Practical, goal-oriented guides for applying `djslots` patterns in production Dj
 - [Permissions, features, and visibility](permissions-features-and-visibility.md) — Gate slots with `models`, `feature`, `permissions`, and `visible`, and debug hidden reasons.
 - [Contract versioning and lifecycle](versioning-and-lifecycle.md) — Declare concurrent slot versions, pin `{% slot version=... %}`, use operator ranges, adapt via `ctx.slot_version`, and manage experimental/deprecated slots.
 - [Partials, Cotton, Components, and HTMX](integrations.md) — Integrate Django 6.0 template partials, `django-cotton`, `django-components`, HTMX, and CSP nonces.
+- [Django forms and UI utilities](django-forms-and-ui-utilities.md) — Use `ModelForm`, `FormSet`, `form.media`, `{% csrf_token %}`, `messages`, `Paginator`, `humanize`, and `i18n` inside slots.
 - [Testing and debugging slots](testing-and-debugging.md) — Write unit tests with `djslots.testing`, inspect queries, and use the DEBUG overlay and `/__djslots__/`.

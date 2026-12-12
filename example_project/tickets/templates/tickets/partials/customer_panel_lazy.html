@@ -1,0 +1,6 @@
+<div id="{{ dom_id }}"
+     hx-get="{{ panel_url }}"
+     hx-trigger="load, tickets:changed from:body"
+     hx-swap="innerHTML">
+  <div class="card" style="color:#64748b;">Loading open tickets (HTMX)...</div>
+</div>

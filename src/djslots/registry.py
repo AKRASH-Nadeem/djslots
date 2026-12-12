@@ -100,7 +100,6 @@ class RegistryBuilder:
         self._closed = True
 
         slots: dict[tuple[str, int], SlotSpec] = {}
-        name_owner: dict[str, str] = {}
         first_spec_for_name: dict[str, SlotSpec] = {}
         alias_to_canonical: dict[str, str] = {}
         duplicate_slots: list[tuple[SlotSpec, SlotSpec]] = []
@@ -114,21 +113,20 @@ class RegistryBuilder:
                     duplicate_slots.append((existing, spec))
                 continue
 
-            owner = name_owner.get(spec.name)
-            if owner is not None and owner != spec.name:
+            if spec.name in alias_to_canonical:
                 alias_collisions.append((spec.name, first_spec_for_name[spec.name], spec))
                 continue
 
             slots[key] = spec
-            name_owner.setdefault(spec.name, spec.name)
             first_spec_for_name.setdefault(spec.name, spec)
 
             for alias in spec.aliases:
-                alias_owner = name_owner.get(alias)
-                if alias_owner is not None and alias_owner != spec.name:
+                existing_owner = alias_to_canonical.get(alias) or (
+                    alias if alias in first_spec_for_name else None
+                )
+                if existing_owner is not None and existing_owner != spec.name:
                     alias_collisions.append((alias, first_spec_for_name[alias], spec))
                     continue
-                name_owner[alias] = spec.name
                 first_spec_for_name.setdefault(alias, spec)
                 alias_to_canonical[alias] = spec.name
 

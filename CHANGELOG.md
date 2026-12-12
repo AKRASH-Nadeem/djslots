@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-12
+
+### Added
+- Built-in default `PERMISSION_CHECKER` auto-detects `AUTHENTICATION_BACKENDS` at boot (`USE_PERM_CACHE_FAST_PATH`), keeping O(1) `_perm_cache` for `ModelBackend`-only projects while delegating to `user.has_perm(perm)` when `django-rules`, `django-guardian`, or custom backends are configured.
+- Built-in auto-detecting `FEATURE_CHECKER` for `django-waffle`, `django-flags`, `django-constance`, and `openfeature-sdk` when `DJSLOTS["FEATURE_CHECKER"]` is `None`.
+- `SlotContext.slot_name` and `SlotContext.spec` attributes, plus optional 3rd `contribution` parameter on `FEATURE_CHECKER(feature, ctx, contribution)`.
+- `example_project/requirements.txt` and live HTMX, Alpine.js, Waffle, Flags, Constance, OpenFeature, Rules, Guardian, Django `ModelForm`/`FormSet`/`form.media`, `messages`, `Paginator`, and `humanize` integration demos (verified across Django 5.2, 6.0, and 6.1).
+- New how-to guide `docs/how-to/django-forms-and-ui-utilities.md` plus expanded HTMX, Alpine.js, A/B testing, and contract canary documentation.
+
+### Changed
+- Reordered visibility evaluation to `models` → `permissions` → `feature` → `visible` so unauthorized users do not trigger remote flag SDKs or A/B exposure events.
+- Keyed `perm_memo` and `feature_memo` on `(key, type(obj), pk_or_id)` when `object` is present in `SlotContext.kwargs`.
+- Simplified `visibility.py`, `render.py`, `views.py`, `registry.py`, and partial validation helpers.
+
+### Fixed
+- Fixed `overlay.js` top-clipped label clamping, right-edge `pillOnly` clamping, `htmx:afterSettle` discovery, scrollable `<main>` `ResizeObserver`, and keyboard-accessible `.table-scroll` regions in `/__djslots__/`.
+
 ## [0.3.0] - 2026-12-12
 
 ### Added
@@ -29,11 +46,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Unified `Contribution` model with host-controlled template resolution (`SlotSpec.template`, `SlotSpec.allow_custom_template`, and `{% slot "name" template="..." %}` call-site variant overrides).
-- Three explicit slot render modes (`RenderMode.ITEM`, `RenderMode.LIST`, `RenderMode.AGGREGATE`) with `SlotSpec.items_key`, `SlotSpec.max_items`, and `SlotSpec.validator` context validation.
+- Three explicit slot render modes (`RenderMode.ITEM`, `RenderMode.LIST`, `RenderMode.AGGREGATE`) with `SlotSpec.items_key`, `SlotSpec.max_contributions`, and `SlotSpec.validator` context validation.
 - Data-driven `SlotSpec.placeholder` (`dict`, `list[dict]`, or callable) rendered through `SlotSpec.template` (or `{% slot ... template="..." %}`) with `is_placeholder=True` when no visible contributions render.
 - Operator-based per-slot contract versioning (`SlotSpec.version` positive integer, `Contribution.version` ranges such as `">=1, <4, !=2"`, `SlotContext.slot_version`, and `djslots.versioning`).
-- Lifecycle governance & checks: `Stability.EXPERIMENTAL` opt-in (`allow_experimental`, `djslots.W030`), `Stability.DEPRECATED` migration hints (`djslots.W020`), `SlotSpec.aliases` collision checks (`djslots.E008`), template/mode/version checks (`djslots.E009`-`E017`), and `manage.py check_slots`.
-- `example_project` ORM models (`Customer`, `Invoice`, `Ticket`, `NodeMetric`), `DemoPersonaMiddleware`, `FEATURE_CHECKER`, and 8 edge-case scenarios covering `context_fn` queries, `prefetch()`, RBAC/feature gating, batch validation, contract versioning, and `template="..."` overrides.
+- Lifecycle governance & checks: `Stability.EXPERIMENTAL` opt-in (`allow_experimental`, `djslots.W030`), `Stability.DEPRECATED` migration hints (`djslots.W020`), `SlotSpec.aliases` collision checks (`djslots.E008`), template/mode/version checks (`djslots.E009`-`E011`), and `manage.py check_slots`.
+- `example_project` ORM models (`Customer`, `EquipmentNote`, `Invoice`, `SupportTicket`), `DemoPersonaMiddleware`, `FEATURE_CHECKER`, and edge-case scenarios covering `context_fn` queries, `prefetch()`, RBAC/feature gating, batch validation, contract versioning, and `template="..."` overrides.
 - Complete Diátaxis MkDocs documentation (`docs/tutorials/`, `docs/how-to/`, `docs/reference/`, `docs/explanation/`) with Mermaid architecture diagrams, code annotations, multi-persona walkthroughs, and refreshed visual assets.
 
 ### Changed

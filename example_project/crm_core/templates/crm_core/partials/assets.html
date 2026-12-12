@@ -1,0 +1,8 @@
+{% load static %}
+{% for a in assets %}
+  {% if a.kind == "js" %}
+    <script src="{% static a.path %}" defer></script>
+  {% elif a.kind == "css" %}
+    <link rel="stylesheet" href="{% static a.path %}">
+  {% endif %}
+{% endfor %}

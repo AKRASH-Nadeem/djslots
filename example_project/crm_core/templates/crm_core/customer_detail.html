@@ -10,9 +10,9 @@
         <span style="padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600;background:#dcfce7;color:#166534;">{{ customer.status }}</span>
         {% slot "crm.customer.header.badges" object=customer %}
       </div>
-      <div style="position:relative;">
-        <button type="button" class="btn" style="background:#475569;" onclick="var m=document.getElementById('more-actions-menu');m.style.display=m.style.display==='none'?'block':'none';">More &#9662;</button>
-        <div id="more-actions-menu" style="display:none;position:absolute;right:0;top:100%;margin-top:4px;min-width:190px;background:#fff;border:1px solid #e2e8f0;border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,0.08);padding:4px 0;z-index:20;">
+      <div x-data="{ open: false }" @keydown.escape.window="open = false" style="position:relative;">
+        <button type="button" id="more-actions-btn" class="btn" style="background:#475569;" @click="open = !open" :aria-expanded="open">More &#9662;</button>
+        <div id="more-actions-menu" x-show="open" @click.outside="open = false" style="display:none;position:absolute;right:0;top:100%;margin-top:4px;min-width:190px;background:#fff;border:1px solid #e2e8f0;border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,0.08);padding:4px 0;z-index:20;">
           <a href="{% url 'crm_core:customer_list' %}" style="display:block;padding:6px 12px;color:#0f172a;text-decoration:none;font-size:13px;">Back to Customers</a>
           {% slot "crm.customer.detail.dropdown_actions" object=customer %}
         </div>
@@ -23,8 +23,12 @@
     <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:1rem;">
       {% slot "crm.customer.detail.actions" object=customer %}
     </div>
+    {% slot "crm.customer.detail.hx_actions" object=customer %}
   </div>
-  <div>
+  <div id="customer-sidebar"
+       hx-get="{% url 'crm_core:slot_fragment' 'crm.customer.detail.sidebar' %}?pk={{ customer.pk }}"
+       hx-trigger="customer-sidebar-refresh from:body"
+       hx-swap="innerHTML">
     {% slot "crm.customer.detail.sidebar" object=customer %}
   </div>
 </div>

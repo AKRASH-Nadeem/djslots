@@ -30,7 +30,7 @@ sequenceDiagram
     participant Insp as "/__djslots__/ Ring Buffer"
 
     View->>Tag: Render page with prefetched objects
-    Tag->>Vis: Check models -> feature -> permissions -> visible
+    Tag->>Vis: Check models -> permissions -> feature -> visible
     alt Hidden
         Vis-->>Insp: Record hidden (REASON)
     else Visible

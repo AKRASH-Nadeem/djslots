@@ -108,9 +108,10 @@ The full documentation at [akrash-nadeem.github.io/djslots](https://akrash-nadee
 
 ```bash
 uv sync --extra dev
-uv run python example_project/manage.py migrate
-uv run python example_project/manage.py check_slots
-uv run python example_project/manage.py runserver
+pip install -r example_project/requirements.txt
+python example_project/manage.py migrate
+python example_project/manage.py check_slots
+python example_project/manage.py runserver
 ```
 
 Append `?slots=1` to any page when `DEBUG=True` to enable the interactive overlay, or visit `/__djslots__/`.

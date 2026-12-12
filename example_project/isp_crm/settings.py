@@ -17,6 +17,15 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "django.contrib.humanize",
+    # Third-party integrations:
+    "django_htmx",
+    "waffle",
+    "flags",
+    "constance",
+    "guardian",
+    "rules",
+    # Slot framework & host:
     "djslots",
     "crm_core",
     # Independent plugins (add/remove here without editing host templates):
@@ -31,8 +40,16 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "waffle.middleware.WaffleMiddleware",
+    "django_htmx.middleware.HtmxMiddleware",
     "crm_core.middleware.DemoPersonaMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
+]
+
+AUTHENTICATION_BACKENDS = [
+    "django.contrib.auth.backends.ModelBackend",
+    "rules.permissions.ObjectPermissionBackend",
+    "guardian.backends.ObjectPermissionBackend",
 ]
 
 ROOT_URLCONF = "isp_crm.urls"
@@ -55,6 +72,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "crm_core.context_processors.slot_integrations",
             ],
         },
     }
@@ -62,10 +80,31 @@ TEMPLATES = [
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+# django-constance
+CONSTANCE_BACKEND = "constance.backends.database.DatabaseBackend"
+CONSTANCE_CONFIG = {
+    "SHOW_PROMO_BANNER": (True, "Show global promo/announcement banner slot", bool),
+    "DISABLE_MONITORING_UI": (False, "Operational kill switch for monitoring UI", bool),
+}
+
+# django-flags (CFPB)
+FLAGS = {
+    "MAINTENANCE_BANNER": [
+        {"condition": "parameter", "value": "maint_banner=1"},
+    ],
+}
+
+# django-waffle
+WAFFLE_OVERRIDE = True
+
+# django-guardian
+ANONYMOUS_USER_NAME = None
+
 DJSLOTS = {
     "STRICT": False,  # Demonstrate failure isolation with monitoring's broken widget
     "DEBUG_OVERLAY": True,
-    "FEATURE_CHECKER": "crm_core.middleware.is_feature_enabled",
+    "FEATURE_CHECKER": "crm_core.integrations.is_feature_enabled",
+    "PERMISSION_CHECKER": "crm_core.integrations.has_permission",
 }
 
 # Toggle to demonstrate failure isolation in the monitoring plugin

@@ -40,4 +40,4 @@ Declare multiple `SlotSpec` objects with the same `name` and distinct integer `v
 
 ## Should I use `SlotSpec.version` for A/B testing?
 
-No. `SlotSpec.version` is a **boot-time structural compatibility contract** (template variables, `validator`, `render_mode`), whereas A/B testing is a **runtime user-bucketing and conversion-analytics** concern. Keep A/B experiments separate and compose them via `Contribution.feature` + `DJSLOTS["FEATURE_CHECKER"]` (for example, backed by `django-waffle`, `django-experiments`, or PostHog) or `Contribution.visible`.
+No. `SlotSpec.version` is a **boot-time structural compatibility contract** (template variables, `validator`, `render_mode`), whereas A/B testing is a **runtime user-bucketing and conversion-analytics** concern. Keep A/B experiments separate: use `Contribution.feature` for rollouts and kill switches (`django-waffle`, `django-flags`, `django-constance`, `OpenFeature`), and use `Contribution.visible` or a lazy HTMX endpoint for A/B experiments (such as `PostHog` or `GrowthBook`) so unauthorized users never log biased experiment exposures.

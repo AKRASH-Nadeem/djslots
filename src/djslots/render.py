@@ -7,10 +7,10 @@ import logging
 import time
 from collections import deque
 from collections.abc import Callable
+from contextlib import nullcontext
 from html import escape
 from typing import Any
 
-import django
 from django.db import connection
 from django.template import Context
 from django.template.loader import get_template
@@ -20,7 +20,7 @@ from django.utils.safestring import mark_safe
 
 from djslots import conf, registry
 from djslots.contributions import Contribution, SlotContext
-from djslots.declarations import RenderMode, SlotSpec, Stability
+from djslots.declarations import RenderMode, SlotSpec, Stability, validate_partial_support
 from djslots.signals import contribution_failed
 from djslots.versioning import validate_slot_version, version_matches
 from djslots.visibility import DebugRenderEvent, explain_visibility, get_request_state, is_visible
@@ -111,11 +111,7 @@ def _handle_failure(
 
 
 def _load_template(template_name: str) -> Any:
-    if "#" in template_name and django.VERSION < (6, 0):
-        raise ValueError(
-            f"Template string {template_name!r} contains '#': "
-            "partial addressing requires Django >= 6.0."
-        )
+    validate_partial_support(template_name, owner="Template string")
     return get_template(template_name).template  # type: ignore[attr-defined]
 
 
@@ -217,34 +213,27 @@ def _render_item_mode_contribution(
     measure_debug: bool,
 ) -> list[tuple[str, float, int, str]]:
     """Render one ITEM-mode contribution. Returns list of (html, ms, queries, err)."""
-    preflight_ms = 0.0
-    preflight_queries = 0
-    if measure_debug:
-        preflight_counter = _QueryCounter()
-        t_preflight = time.perf_counter()
-        try:
-            with connection.execute_wrapper(preflight_counter):
-                tpl = _check_version_and_resolve_template(
-                    contribution, spec, slot_name, template_override=template_override
-                )
-                raw = contribution.context_fn(ctx) if contribution.context_fn is not None else {}
-                items = _normalize_item_batch(raw, contribution)
-            preflight_ms = (time.perf_counter() - t_preflight) * 1000.0
-            preflight_queries = preflight_counter.count
-        except Exception as exc:
-            preflight_ms = (time.perf_counter() - t_preflight) * 1000.0
-            html, err = _handle_failure(contribution, ctx, slot_name, exc)
-            return [(html, preflight_ms, preflight_counter.count, err)] if (html or err) else []
-    else:
-        try:
+    preflight_counter = _QueryCounter() if measure_debug else None
+    t_preflight = time.perf_counter() if measure_debug else 0.0
+    cm: Any = (
+        connection.execute_wrapper(preflight_counter)
+        if preflight_counter is not None
+        else nullcontext()
+    )
+    try:
+        with cm:
             tpl = _check_version_and_resolve_template(
                 contribution, spec, slot_name, template_override=template_override
             )
             raw = contribution.context_fn(ctx) if contribution.context_fn is not None else {}
             items = _normalize_item_batch(raw, contribution)
-        except Exception as exc:
-            html, err = _handle_failure(contribution, ctx, slot_name, exc)
-            return [(html, 0.0, 0, err)] if (html or err) else []
+        preflight_ms = (time.perf_counter() - t_preflight) * 1000.0 if measure_debug else 0.0
+        preflight_queries = preflight_counter.count if preflight_counter else 0
+    except Exception as exc:
+        preflight_ms = (time.perf_counter() - t_preflight) * 1000.0 if measure_debug else 0.0
+        preflight_queries = preflight_counter.count if preflight_counter else 0
+        html, err = _handle_failure(contribution, ctx, slot_name, exc)
+        return [(html, preflight_ms, preflight_queries, err)] if (html or err) else []
 
     if not items:
         return []
@@ -254,30 +243,22 @@ def _render_item_mode_contribution(
     for idx, item in enumerate(items):
         extra_ms = preflight_ms if idx == 0 else 0.0
         extra_q = preflight_queries if idx == 0 else 0
-        if measure_debug:
-            counter = _QueryCounter()
-            t0 = time.perf_counter()
-            try:
-                with connection.execute_wrapper(counter):
-                    _validate_item_dict(item, contribution, validator)
-                    with template_context.push({**item, "slot_ctx": ctx, "is_placeholder": False}):
-                        rendered = str(tpl.render(template_context))
-                duration_ms = (time.perf_counter() - t0) * 1000.0 + extra_ms
-                results.append((rendered, duration_ms, counter.count + extra_q, ""))
-            except Exception as exc:
-                duration_ms = (time.perf_counter() - t0) * 1000.0 + extra_ms
-                html, err = _handle_failure(contribution, ctx, slot_name, exc)
-                results.append((html, duration_ms, counter.count + extra_q, err))
-        else:
-            try:
+        counter = _QueryCounter() if measure_debug else None
+        t0 = time.perf_counter() if measure_debug else 0.0
+        item_cm: Any = connection.execute_wrapper(counter) if counter is not None else nullcontext()
+        try:
+            with item_cm:
                 _validate_item_dict(item, contribution, validator)
                 with template_context.push({**item, "slot_ctx": ctx, "is_placeholder": False}):
                     rendered = str(tpl.render(template_context))
-                results.append((rendered, 0.0, 0, ""))
-            except Exception as exc:
-                html, err = _handle_failure(contribution, ctx, slot_name, exc)
-                if html or err:
-                    results.append((html, 0.0, 0, err))
+            duration_ms = ((time.perf_counter() - t0) * 1000.0 + extra_ms) if measure_debug else 0.0
+            results.append((rendered, duration_ms, (counter.count if counter else 0) + extra_q, ""))
+        except Exception as exc:
+            duration_ms = ((time.perf_counter() - t0) * 1000.0 + extra_ms) if measure_debug else 0.0
+            html, err = _handle_failure(contribution, ctx, slot_name, exc)
+            if measure_debug or html or err:
+                qtotal = (counter.count if counter else 0) + extra_q
+                results.append((html, duration_ms, qtotal, err))
     return results
 
 
@@ -294,18 +275,9 @@ def _render_list_mode_contribution(
     """Render one LIST-mode contribution. Returns (html, ms, queries, err) or None if empty."""
     counter = _QueryCounter() if measure_debug else None
     t0 = time.perf_counter() if measure_debug else 0.0
+    cm: Any = connection.execute_wrapper(counter) if counter is not None else nullcontext()
     try:
-        if counter is not None:
-            with connection.execute_wrapper(counter):
-                html = _execute_list_render(
-                    contribution,
-                    spec,
-                    ctx,
-                    template_context,
-                    slot_name,
-                    template_override=template_override,
-                )
-        else:
+        with cm:
             html = _execute_list_render(
                 contribution,
                 spec,
@@ -404,6 +376,8 @@ def _render_data_placeholder(
         template_context=ctx.template_context,
         slot_version=ctx.slot_version,
         is_placeholder=True,
+        slot_name=slot_name,
+        spec=spec,
     )
     try:
         raw = spec.placeholder(ph_ctx) if callable(spec.placeholder) else spec.placeholder
@@ -491,6 +465,8 @@ def render_slot_prod(context: Context, name: str, **kwargs: Any) -> str:
         kwargs=kwargs,
         template_context=context,
         slot_version=spec.version if spec is not None else 1,
+        slot_name=name,
+        spec=spec,
     )
 
     out: list[str] = []
@@ -619,6 +595,8 @@ def render_slot_debug(context: Context, name: str, **kwargs: Any) -> str:
         kwargs=kwargs,
         template_context=context,
         slot_version=spec.version if spec is not None else 1,
+        slot_name=name,
+        spec=spec,
     )
 
     rendered_parts: list[str] = []

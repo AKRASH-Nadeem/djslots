@@ -10,4 +10,5 @@ app_name = "billing"
 
 urlpatterns = [
     path("", views.invoice_list, name="invoices"),
+    path("customers/<int:pk>/send-reminder/", views.send_reminder, name="send_reminder"),
 ]
