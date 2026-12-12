@@ -1,5 +1,6 @@
+{% with sort_key=nav_sort_key|default:"rank" %}
 <ul>
-  {% for item in items %}
+  {% for item in items|dictsort:sort_key %}
     {% if item.group %}
       <li class="nav-group">{{ item.group }}</li>
     {% endif %}
@@ -8,3 +9,4 @@
     </li>
   {% endfor %}
 </ul>
+{% endwith %}

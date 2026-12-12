@@ -79,6 +79,6 @@ class Command(BaseCommand):
                 f"({len(rec['contributions'])} contributions)"
             )
             for c in rec["contributions"]:
-                tpl = c["template"] or (rec["template"] or "—")
+                tpl = c["template"] or rec["template"]
                 ver = f", v={c['version']}" if c["version"] is not None else ""
                 self.stdout.write(f"  - {c['id']} (template={tpl}{ver}, weight={c['weight']})")

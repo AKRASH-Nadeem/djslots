@@ -30,6 +30,32 @@ def _validate_activity_list(events: list[dict[str, Any]]) -> None:
             raise ValueError("Each activity event requires 'actor' and 'summary'.")
 
 
+ALLOWED_HX_METHODS = {"get", "post", "delete"}
+ALLOWED_HX_SWAPS = {"innerHTML", "outerHTML", "beforeend", "none"}
+ALLOWED_HX_TARGETS = {"#customer-main", "#customer-sidebar", "#toast-region"}
+
+
+def _validate_hx_action(item: dict[str, Any]) -> None:
+    if not item.get("label") or not item.get("url"):
+        raise ValueError("HTMX action requires non-empty 'label' and 'url'.")
+    url = str(item["url"])
+    if not url.startswith("/") or url.startswith("//"):
+        raise ValueError("HTMX action 'url' must be a same-origin path.")
+    if item.get("method", "get") not in ALLOWED_HX_METHODS:
+        raise ValueError(f"HTMX action 'method' must be one of {sorted(ALLOWED_HX_METHODS)}.")
+    if item.get("swap", "innerHTML") not in ALLOWED_HX_SWAPS:
+        raise ValueError("Unsupported 'swap' in HTMX action.")
+    if item.get("target", "#customer-main") not in ALLOWED_HX_TARGETS:
+        raise ValueError("Unsupported 'target' in HTMX action.")
+    if "vals" in item and not isinstance(item["vals"], dict):
+        raise TypeError("HTMX action 'vals' must be a dict.")
+
+
+def _validate_asset(item: dict[str, Any]) -> None:
+    if item.get("kind") not in {"js", "css"} or not item.get("path"):
+        raise ValueError("Asset requires kind in {'js', 'css'} and non-empty 'path'.")
+
+
 declare(
     SlotSpec(
         name="crm.nav.main",
@@ -65,6 +91,11 @@ declare(
         context={"object": object},
         stability=Stability.STABLE,
         since="0.1",
+        meta={
+            "htmx_refresh": True,
+            "object_model": "crm_core.customer",
+            "refresh_event": "customer-sidebar-refresh",
+        },
     )
 )
 declare(
@@ -222,5 +253,43 @@ declare(
         context={"object": object},
         stability=Stability.STABLE,
         since="0.1",
+    )
+)
+declare(
+    SlotSpec(
+        name="crm.customer.detail.hx_actions",
+        description="Host-owned HTMX action buttons on customer detail (AGGREGATE).",
+        template="crm_core/partials/hx_action_bar.html",
+        allow_custom_template=False,
+        render_mode=RenderMode.AGGREGATE,
+        items_key="actions",
+        validator=_validate_hx_action,
+        context={"object": object},
+        stability=Stability.STABLE,
+        since="0.3",
+        meta={"targets": sorted(ALLOWED_HX_TARGETS)},
+    )
+)
+declare(
+    SlotSpec(
+        name="crm.page.banners",
+        description="Global top-of-page notification banners (constance / django-flags).",
+        template="crm_core/partials/banner.html",
+        allow_custom_template=True,
+        stability=Stability.STABLE,
+        since="0.3",
+    )
+)
+declare(
+    SlotSpec(
+        name="crm.page.assets",
+        description="Static JS/CSS assets contributed by plugins.",
+        template="crm_core/partials/assets.html",
+        allow_custom_template=False,
+        render_mode=RenderMode.AGGREGATE,
+        items_key="assets",
+        validator=_validate_asset,
+        stability=Stability.STABLE,
+        since="0.3",
     )
 )

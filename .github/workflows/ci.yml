@@ -42,5 +42,8 @@ jobs:
       - run: uv venv --python ${{ matrix.python }}
       - run: uv pip install "Django~=${{ matrix.django }}.0" ".[dev]"
       - run: uv run pytest --cov=djslots --cov-fail-under=90
-      - name: Smoke-check example_project
-        run: uv run python example_project/manage.py check_slots
+      - name: Smoke-check & test example_project
+        run: |
+          uv pip install "Django~=${{ matrix.django }}.0" . -r example_project/requirements.txt
+          uv run --no-sync python example_project/manage.py check_slots
+          uv run --no-sync python example_project/manage.py test crm_core

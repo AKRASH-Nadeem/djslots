@@ -7,9 +7,9 @@
   <p style="color:#475569;">Scroll down to verify that the <code>djslots</code> overlay tracks slot boundaries inside the scrollable <code>&lt;main&gt;</code> container.</p>
 </div>
 
-<h3 style="margin:0 0 0.75rem;">Subscriber KPIs (Default v2 Contract)</h3>
+<h3 style="margin:0 0 0.75rem;">Subscriber KPIs (Dynamic Version: {{ slot_versions.subscriber_cards|default:"v2 default" }})</h3>
 <div class="grid" style="margin-bottom:1.25rem;">
-  {% slot "crm.dashboard.subscriber_cards" %}
+  {% slot "crm.dashboard.subscriber_cards" version=slot_versions.subscriber_cards template=ab_kpi_template %}
 </div>
 
 <h3 style="margin:0 0 0.75rem;">Legacy Subscriber KPIs (Pinned <code>version=1</code>)</h3>
@@ -32,6 +32,18 @@
   {% slot "crm.dashboard.legacy_banner" %}
 </div>
 
+<div class="card" style="margin-top:1.25rem;">
+  <h3 style="margin-top:0;">A/B Experiment Exposures (Session)</h3>
+  {% if ab_exposures %}
+    <ul id="ab-exposures-list" style="margin:0;padding-left:1.2rem;">
+      {% for ex in ab_exposures %}
+        <li><code>{{ ex.experiment }}</code> &rarr; <strong>{{ ex.variant }}</strong> (persona: {{ ex.persona }})</li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p id="ab-exposures-empty" style="margin:0;color:#64748b;">No experiment exposures recorded for this session.</p>
+  {% endif %}
+</div>
 <div class="card" style="margin-top:1.5rem;">
   <h3 style="margin-top:0;">Recent Network &amp; Billing Events</h3>
   <table>

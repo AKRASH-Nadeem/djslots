@@ -11,7 +11,21 @@ contribute(
         id="monitoring.uptime_widget",
         slot="crm.dashboard.widgets",
         template="monitoring/uptime_widget.html",
+        feature="of:live-telemetry-badge&!constance:DISABLE_MONITORING_UI",
         weight=300,
+    )
+)
+contribute(
+    Contribution(
+        id="monitoring.openfeature_beta",
+        slot="crm.dashboard.widgets",
+        template="crm_core/partials/default_widget.html",
+        feature="of:beta-ai-summary",
+        context_fn=lambda _ctx: {
+            "title": "AI Network Summary (OpenFeature)",
+            "body": "Enabled for superuser & billing personas via OpenFeature EvaluationContext.",
+        },
+        weight=305,
     )
 )
 

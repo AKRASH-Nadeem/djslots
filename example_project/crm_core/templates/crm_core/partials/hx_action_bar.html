@@ -1,0 +1,15 @@
+{% load crm_htmx %}
+<div class="hx-action-bar" style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.5rem;">
+{% for a in actions %}
+  <button type="button"
+          class="btn"
+          style="{{ a.style|default:'background:#0f766e;' }}"
+          hx-{{ a.method|default:'get' }}="{{ a.url }}"
+          hx-target="{{ a.target|default:'#customer-main' }}"
+          hx-swap="{{ a.swap|default:'innerHTML' }}"
+          {% if a.vals %}hx-vals="{{ a.vals|hx_json }}"{% endif %}
+          {% if a.confirm %}hx-confirm="{{ a.confirm }}"{% endif %}>
+    {{ a.label }}
+  </button>
+{% endfor %}
+</div>

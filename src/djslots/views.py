@@ -17,40 +17,25 @@ def _aggregate_latest_events(
     events: list[DebugRenderEvent],
 ) -> dict[tuple[str, int], DebugRenderEvent]:
     """Return the latest render pass per (contribution_id, slot_version), aggregating batches."""
-    latest_seq: dict[tuple[str, int], int] = {}
-    latest_single: dict[tuple[str, int], DebugRenderEvent] = {}
-    grouped: dict[tuple[str, int, int], list[DebugRenderEvent]] = {}
-
+    aggregated: dict[tuple[str, int], DebugRenderEvent] = {}
     for ev in events:
         key = (ev.contribution_id, ev.slot_version)
-        latest_seq[key] = ev.render_seq
-        latest_single[key] = ev
-        if ev.render_seq:
-            grouped.setdefault((ev.contribution_id, ev.slot_version, ev.render_seq), []).append(ev)
-
-    aggregated: dict[tuple[str, int], DebugRenderEvent] = {}
-    for key, seq in latest_seq.items():
-        if seq == 0:
-            aggregated[key] = latest_single[key]
-            continue
-        batch = grouped[(key[0], key[1], seq)]
-        if len(batch) == 1:
-            aggregated[key] = batch[0]
-            continue
-        first = batch[0]
-        first_err = next((e.error for e in batch if e.error), "")
-        aggregated[key] = DebugRenderEvent(
-            slot=first.slot,
-            contribution_id=first.contribution_id,
-            weight=first.weight,
-            visible=first.visible,
-            reasons=first.reasons,
-            duration_ms=sum(e.duration_ms for e in batch),
-            queries=sum(e.queries for e in batch),
-            error=first_err,
-            render_seq=seq,
-            slot_version=first.slot_version,
-        )
+        prev = aggregated.get(key)
+        if ev.render_seq and prev is not None and prev.render_seq == ev.render_seq:
+            aggregated[key] = DebugRenderEvent(
+                slot=prev.slot,
+                contribution_id=prev.contribution_id,
+                weight=prev.weight,
+                visible=prev.visible,
+                reasons=prev.reasons,
+                duration_ms=prev.duration_ms + ev.duration_ms,
+                queries=prev.queries + ev.queries,
+                error=prev.error or ev.error,
+                render_seq=ev.render_seq,
+                slot_version=prev.slot_version,
+            )
+        else:
+            aggregated[key] = ev
     return aggregated
 
 
@@ -70,9 +55,7 @@ def inspector_view(request: HttpRequest) -> HttpResponse:
         contrib_rows = []
         for c in contribs:
             ev = latest_by_id.get((c.id, spec.version))
-            tpl_display = (
-                c.template if c.template else (f"{spec.template} (host)" if spec.template else "—")
-            )
+            tpl_display = c.template if c.template else f"{spec.template} (host)"
             contrib_rows.append(
                 {
                     "id": c.id,

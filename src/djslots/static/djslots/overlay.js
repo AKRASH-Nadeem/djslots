@@ -448,18 +448,21 @@
       item.label.style.background = color;
 
       if (r.pillOnly) {
-        // Compact insertion-point badge that never covers sibling UI
-        var maxPillW = Math.max(48, Math.min(96, clip.right - r.left - 4));
+        // Compact insertion-point badge that never covers sibling UI or clips off right edge
+        var maxPillW = Math.max(48, Math.min(110, clip.right - clip.left - 8));
+        var pillX = Math.max(clip.left + 4, Math.min(r.left, clip.right - maxPillW - 4));
         item.box.style.border = "none";
         item.box.style.background = "transparent";
         item.box.style.width = "1px";
         item.box.style.height = "18px";
         item.box.style.clipPath = "none";
-        item.box.style.transform = "translate3d(" + r.left + "px," + r.top + "px,0)";
+        item.box.style.transform = "translate3d(" + pillX + "px," + r.top + "px,0)";
 
         item.label.textContent = "+ " + item.fullLabel;
         item.label.style.top = "0";
         item.label.style.bottom = "auto";
+        item.label.style.left = "0";
+        item.label.style.right = "auto";
         item.label.style.maxWidth = maxPillW + "px";
         item.label.style.border = "1px dashed rgba(255,255,255,0.7)";
         continue;
@@ -489,15 +492,18 @@
             "px)"
           : "none";
 
-      // Place label ABOVE the box so it never covers buttons/content inside the slot
+      // Place label ABOVE the box; if top-clipped, clamp inside top-left so it never covers sibling buttons below
       item.label.textContent = item.fullLabel;
       item.label.style.border = "none";
-      item.label.style.maxWidth = Math.max(r.width, 120) + "px";
+      var availW = Math.max(80, clip.right - r.left - 4);
+      item.label.style.maxWidth = Math.min(Math.max(r.width, 120), availW) + "px";
+      item.label.style.left = "0";
+      item.label.style.right = "auto";
       if (r.top - 18 >= clip.top) {
         item.label.style.bottom = "calc(100% + 2px)";
         item.label.style.top = "auto";
       } else {
-        item.label.style.top = "calc(100% + 2px)";
+        item.label.style.top = Math.max(2, clipTop + 2) + "px";
         item.label.style.bottom = "auto";
       }
     }
@@ -528,11 +534,15 @@
     document.addEventListener("scrollend", schedulePositionUpdate, { capture: true, passive: true });
     window.addEventListener("resize", schedulePositionUpdate, { passive: true });
     document.addEventListener("htmx:afterSwap", scheduleDiscovery);
+    document.addEventListener("htmx:afterSettle", scheduleDiscovery);
+    document.addEventListener("transitionend", schedulePositionUpdate, { passive: true });
 
     if (typeof ResizeObserver !== "undefined") {
       var ro = new ResizeObserver(schedulePositionUpdate);
       ro.observe(document.documentElement);
       if (document.body) ro.observe(document.body);
+      var mainEl = document.querySelector("main");
+      if (mainEl && mainEl !== document.body) ro.observe(mainEl);
     }
 
     if (typeof MutationObserver !== "undefined" && document.body) {

@@ -1,0 +1,9 @@
+<div class="card">
+  <h3 style="margin-top:0;">Quick Ticket (Django ModelForm)</h3>
+  <form method="post" action="{{ action_url }}">
+    {% csrf_token %}
+    {{ form.as_div }}
+    <button type="submit" class="btn" style="margin-top:0.5rem;">Create Ticket</button>
+  </form>
+  {{ form.media }}
+</div>

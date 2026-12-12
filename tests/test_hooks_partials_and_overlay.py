@@ -184,7 +184,7 @@ def test_custom_permission_checker_dotted_path_and_memoization() -> None:
 
     # Also verify dotted-path resolution works
     with override_settings(
-        DJSLOTS={"PERMISSION_CHECKER": "tests.test_enhancements.custom_perm_checker"}
+        DJSLOTS={"PERMISSION_CHECKER": "tests.test_hooks_partials_and_overlay.custom_perm_checker"}
     ):
         conf.reload_conf()
         req2 = RequestFactory().get("/")
@@ -226,7 +226,7 @@ def test_invalid_hooks_raise_on_reload_conf() -> None:
 
 def test_feature_checker_memoized_dotted_path() -> None:
     with override_settings(
-        DJSLOTS={"FEATURE_CHECKER": "tests.test_enhancements.custom_feature_checker"}
+        DJSLOTS={"FEATURE_CHECKER": "tests.test_hooks_partials_and_overlay.custom_feature_checker"}
     ):
         conf.reload_conf()
         snap = build_snapshot(
@@ -299,8 +299,10 @@ def test_feature_short_circuits_before_permissions_and_after_models() -> None:
         assert is_visible(contrib, ctx_no_model) is False
         assert feature_calls == []
 
-        # 2. Model matches -> feature_checker returns False -> short-circuits before perm & visible
+        # 2. Model matches without user -> permissions short-circuits before feature & visible
         class FakeWidget:
+            pk = 1
+
             class _meta:
                 label_lower = "testapp.widget"
 
@@ -308,13 +310,184 @@ def test_feature_short_circuits_before_permissions_and_after_models() -> None:
             request=req, kwargs={"object": FakeWidget()}, template_context=Context({})
         )
         assert is_visible(contrib, ctx_with_model) is False
+        assert explain_visibility(contrib, ctx_with_model) == (False, ("NO_USER",))
+        assert feature_calls == []
+        assert visible_calls == 0
+
+        # 3. With user -> permissions pass -> feature_checker returns False -> short-circuits
+        class FakeUser:
+            is_active = True
+            is_authenticated = True
+
+        req.user = FakeUser()
+        assert is_visible(contrib, ctx_with_model) is False
         assert explain_visibility(contrib, ctx_with_model) == (
             False,
             ("FEATURE_DISABLED:disabled_mod",),
         )
-        assert feature_calls == ["disabled_mod"]  # memoized: not called twice
-        assert perm_calls == []
+        assert feature_calls == ["disabled_mod"]  # memoized per (feature, object)
+        assert perm_calls == ["testapp.view_widget"]
         assert visible_calls == 0
+
+    conf.reload_conf()
+
+
+def test_object_aware_memo_and_three_arg_feature_checker() -> None:
+    seen_contribs: list[str] = []
+
+    def feat_checker(feature: str, ctx: SlotContext, contrib: Contribution) -> bool:
+        seen_contribs.append(f"{contrib.id}:{ctx.kwargs['object'].pk}")
+        return ctx.kwargs["object"].pk == 2
+
+    def perm_checker(user: Any, perm: str, ctx: SlotContext) -> bool:
+        return ctx.kwargs["object"].pk == 2
+
+    class Obj:
+        def __init__(self, pk: int) -> None:
+            self.pk = pk
+
+    contrib = Contribution(
+        id="testapp.obj_scoped",
+        slot="tests.enh.slot",
+        template="tests/contrib.html",
+        feature="obj_flag",
+        permissions=("testapp.view_widget",),
+    )
+
+    with override_settings(
+        DJSLOTS={"FEATURE_CHECKER": feat_checker, "PERMISSION_CHECKER": perm_checker}
+    ):
+        conf.reload_conf()
+        req = RequestFactory().get("/")
+        req.user = object()
+        c1 = SlotContext(request=req, kwargs={"object": Obj(1)}, template_context=Context({}))
+        c2 = SlotContext(request=req, kwargs={"object": Obj(2)}, template_context=Context({}))
+        assert is_visible(contrib, c1) is False
+        assert is_visible(contrib, c2) is True
+        assert seen_contribs == ["testapp.obj_scoped:2"]
+
+    conf.reload_conf()
+
+
+def test_multi_auth_backend_bypasses_perm_cache_fast_path() -> None:
+    class MultiBackendUser:
+        is_active = True
+        is_authenticated = True
+        is_superuser = False
+        _perm_cache = frozenset()
+
+        def has_perm(self, perm: str) -> bool:
+            return perm == "testapp.custom_backend_perm"
+
+    contrib = Contribution(
+        id="testapp.custom_perm",
+        slot="tests.enh.slot",
+        template="tests/contrib.html",
+        permissions=("testapp.custom_backend_perm",),
+    )
+
+    with override_settings(
+        AUTHENTICATION_BACKENDS=[
+            "django.contrib.auth.backends.ModelBackend",
+            "myapp.backends.CustomBackend",
+        ],
+        DJSLOTS={"PERMISSION_CHECKER": None},
+    ):
+        conf.reload_conf()
+        assert conf.USE_PERM_CACHE_FAST_PATH is False
+        req = RequestFactory().get("/")
+        req.user = MultiBackendUser()
+        ctx = SlotContext(request=req, kwargs={}, template_context=Context({}))
+        assert is_visible(contrib, ctx) is True
+
+    conf.reload_conf()
+
+
+def test_slot_context_receives_slot_name_and_spec() -> None:
+    captured: list[tuple[str, str]] = []
+
+    def build_ctx(ctx: SlotContext) -> dict[str, Any]:
+        captured.append((ctx.slot_name, str(ctx.spec.meta.get("tag", "")) if ctx.spec else ""))
+        return {"text": "ok"}
+
+    spec = SlotSpec(
+        name="tests.ctx.meta",
+        description="Meta slot",
+        template="tests/contrib.html",
+        meta={"tag": "hx"},
+    )
+    snap = build_snapshot(
+        slots=[spec],
+        contributions=[
+            Contribution(id="testapp.meta_c", slot="tests.ctx.meta", context_fn=build_ctx)
+        ],
+    )
+    with override_snapshot(snap):
+        out = render_slot("tests.ctx.meta")
+    assert "ok" in out or "contrib" in out
+    assert captured == [("tests.ctx.meta", "hx")]
+
+
+def test_default_feature_checker_and_arity_detection(monkeypatch: pytest.MonkeyPatch) -> None:
+    import importlib.util
+    import sys
+    import types
+
+    from django.apps import apps
+
+    assert conf._takes_three_positional_args(lambda *args: True) is True
+    assert conf._takes_three_positional_args(123) is False  # type: ignore[arg-type]
+
+    waffle_mod = types.ModuleType("waffle")
+    waffle_mod.flag_is_active = lambda req, n: n == "wf_on"  # type: ignore[attr-defined]
+    waffle_mod.switch_is_active = lambda n: n == "sw_on"  # type: ignore[attr-defined]
+    waffle_mod.sample_is_active = lambda n: n == "sp_on"  # type: ignore[attr-defined]
+
+    flags_pkg = types.ModuleType("flags")
+    flags_state = types.ModuleType("flags.state")
+    flags_state.flag_enabled = lambda n, request=None: n == "fl_on"  # type: ignore[attr-defined]
+
+    constance_mod = types.ModuleType("constance")
+    constance_mod.config = types.SimpleNamespace(BANNER=True)  # type: ignore[attr-defined]
+
+    of_pkg = types.ModuleType("openfeature")
+    of_eval = types.ModuleType("openfeature.evaluation_context")
+    of_eval.EvaluationContext = lambda targeting_key="anon": targeting_key  # type: ignore[attr-defined]
+    of_client = types.SimpleNamespace(
+        get_boolean_value=lambda name, default, ctx: name == "of_on" and ctx == "anon"
+    )
+    of_pkg.api = types.SimpleNamespace(get_client=lambda: of_client)  # type: ignore[attr-defined]
+
+    for mod_name, mod in (
+        ("waffle", waffle_mod),
+        ("flags", flags_pkg),
+        ("flags.state", flags_state),
+        ("constance", constance_mod),
+        ("openfeature", of_pkg),
+        ("openfeature.evaluation_context", of_eval),
+    ):
+        monkeypatch.setitem(sys.modules, mod_name, mod)
+
+    installed = {"waffle", "flags", "constance"}
+    monkeypatch.setattr(apps, "is_installed", lambda name: name in installed)
+    monkeypatch.setattr(
+        importlib.util, "find_spec", lambda name: object() if name == "openfeature" else None
+    )
+
+    with override_settings(DJSLOTS={"FEATURE_CHECKER": None}):
+        conf.reload_conf()
+        checker = conf.DEFAULT_FEATURE_CHECKER
+        assert checker is not None
+        req = RequestFactory().get("/")
+        ctx = SlotContext(request=req, kwargs={}, template_context=Context({}))
+        assert checker("waffle:wf_on", ctx) is True
+        assert checker("!switch:sw_on", ctx) is False
+        assert checker("sample:sp_on", ctx) is True
+        assert checker("flags:fl_on", ctx) is True
+        assert checker("constance:BANNER", ctx) is True
+        assert checker("of:of_on", ctx) is True
+        assert checker("wf_on", ctx) is True
+        assert checker("unknown:x", ctx) is False
 
     conf.reload_conf()
 

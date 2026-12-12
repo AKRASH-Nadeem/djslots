@@ -23,8 +23,8 @@ DJSLOTS = {
 | `UI_MODULE_NAME` | `str` | `"ui"` | Module name autodiscovered across `INSTALLED_APPS` for `contribute()`. |
 | `SLOTS_MODULE_NAME` | `str` | `"slots"` | Module name autodiscovered across `INSTALLED_APPS` for `declare()`. |
 | `MAX_SLOT_RENDERS_PER_REQUEST` | `int` | `50` | Threshold after which `render_slot_debug` logs a loop/N+1 warning once per request. |
-| `PERMISSION_CHECKER` | `Callable \| str \| None` | `None` | Custom hook `(user, perm, ctx) -> bool` (callable or dotted import path). |
-| `FEATURE_CHECKER` | `Callable \| str \| None` | `None` | Custom hook `(feature, ctx) -> bool` (callable or dotted import path). |
+| `PERMISSION_CHECKER` | `Callable \| str \| None` | `None` | Custom hook `(user, perm, ctx) -> bool` (callable or dotted import path). When `None`, uses `_perm_cache` if `ModelBackend` is the sole auth backend, or `user.has_perm(perm)` when custom backends (`django-rules`, `django-guardian`) are configured. |
+| `FEATURE_CHECKER` | `Callable \| str \| None` | `None` | Custom hook `(feature, ctx) -> bool` or `(feature, ctx, contribution) -> bool`. When `None`, auto-detects `django-waffle`, `django-flags`, `django-constance`, and `openfeature-sdk` if installed. |
 
 ## Signals (`djslots.signals`)
 

@@ -15,6 +15,15 @@ from djslots.versioning import validate_slot_version
 
 SLOT_NAME_RE = re.compile(r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){2,}$")
 
+
+def validate_partial_support(template_name: str, owner: str = "Template") -> None:
+    """Reject '#' partial addressing on Django < 6.0."""
+    if "#" in template_name and django.VERSION < (6, 0):
+        raise ValueError(
+            f"{owner} {template_name!r} contains '#': partial addressing requires Django >= 6.0."
+        )
+
+
 ContextValidator = Callable[[dict[str, Any]], None] | Callable[[list[dict[str, Any]]], None]
 PlaceholderData = (
     dict[str, Any] | list[dict[str, Any]] | Callable[[Any], dict[str, Any] | list[dict[str, Any]]]
@@ -70,11 +79,7 @@ class SlotSpec:
             raise ValueError(f"SlotSpec {self.name!r} requires a non-empty description.")
         if not isinstance(self.template, str) or not self.template.strip():
             raise ValueError(f"SlotSpec {self.name!r} requires a non-empty 'template'.")
-        if "#" in self.template and django.VERSION < (6, 0):
-            raise ValueError(
-                f"SlotSpec {self.name!r} template {self.template!r} contains '#': "
-                "partial addressing requires Django >= 6.0."
-            )
+        validate_partial_support(self.template, owner=f"SlotSpec {self.name!r} template")
         if not isinstance(self.render_mode, RenderMode):
             raise ValueError(
                 f"SlotSpec {self.name!r} render_mode must be a RenderMode enum value, "

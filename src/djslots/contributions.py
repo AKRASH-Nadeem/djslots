@@ -4,13 +4,16 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-import django
 from django.http import HttpRequest
 from django.template import Context
 
+from djslots.declarations import validate_partial_support
 from djslots.versioning import parse_version_specifier
+
+if TYPE_CHECKING:
+    from djslots.declarations import SlotSpec
 
 
 @dataclass(frozen=True, slots=True)
@@ -22,6 +25,8 @@ class SlotContext:
     template_context: Context
     slot_version: int = 1
     is_placeholder: bool = False
+    slot_name: str = ""
+    spec: SlotSpec | None = None
 
     def __getitem__(self, key: str) -> Any:
         if key in self.kwargs:
@@ -51,10 +56,7 @@ class Contribution:
     models: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
-        if self.template and "#" in self.template and django.VERSION < (6, 0):
-            raise ValueError(
-                f"Template string {self.template!r} contains '#': "
-                "partial addressing requires Django >= 6.0."
-            )
+        if self.template:
+            validate_partial_support(self.template, owner="Template string")
         if self.version is not None:
             parse_version_specifier(self.version)

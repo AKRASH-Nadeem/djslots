@@ -47,6 +47,7 @@ nav:
       - Permissions, features, and visibility: how-to/permissions-features-and-visibility.md
       - Contract versioning and lifecycle: how-to/versioning-and-lifecycle.md
       - Partials, Cotton, Components, and HTMX: how-to/integrations.md
+      - Django forms and UI utilities: how-to/django-forms-and-ui-utilities.md
       - Testing and debugging slots: how-to/testing-and-debugging.md
   - Reference:
       - reference/index.md

@@ -1,0 +1,19 @@
+<div class="card" style="border-left:4px solid #0284c7;">
+  {% with el_id=dom_id %}
+    {{ breakdown|json_script:el_id }}
+    <div x-data="billingBreakdown('{{ el_id }}')">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="margin:0;">Invoice Breakdown (Alpine)</h3>
+        <button type="button" class="btn" style="padding:2px 8px;font-size:12px;" @click="toggle()" x-text="open ? 'Hide' : 'Show'"></button>
+      </div>
+      <div x-show="open" style="margin-top:0.5rem;">
+        <ul style="margin:0;padding-left:1.2rem;">
+          <template x-for="row in items" :key="row.number">
+            <li><span x-text="row.number"></span>: <strong x-text="row.amount"></strong> (<span x-text="row.status"></span>)</li>
+          </template>
+        </ul>
+        <p style="margin:0.5rem 0 0;font-size:0.875rem;">Total: <strong x-text="total"></strong></p>
+      </div>
+    </div>
+  {% endwith %}
+</div>

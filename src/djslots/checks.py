@@ -8,7 +8,6 @@ from difflib import get_close_matches
 from pathlib import Path
 from typing import Any
 
-import django
 from django.apps import apps
 from django.conf import settings
 from django.core.checks import CheckMessage, Error, Warning, register
@@ -17,7 +16,7 @@ from django.template.loader import get_template
 
 from djslots import conf, registry
 from djslots.contributions import Contribution
-from djslots.declarations import RenderMode, Stability
+from djslots.declarations import RenderMode, Stability, validate_partial_support
 from djslots.versioning import version_matches
 
 _PERM_RE = re.compile(r"^[a-zA-Z0-9_]+\.[a-zA-Z0-9_]+$")
@@ -72,15 +71,10 @@ def _check_template_ref(
     obj: Any,
 ) -> list[CheckMessage]:
     """Validate partial syntax (Django >= 6.0) and template existence (E009 / E003)."""
-    if "#" in template_name and django.VERSION < (6, 0):
-        return [
-            Error(
-                f"{owner_label} template {template_name!r} contains '#': "
-                "partial addressing requires Django >= 6.0.",
-                id="djslots.E009",
-                obj=obj,
-            )
-        ]
+    try:
+        validate_partial_support(template_name, owner=f"{owner_label} template")
+    except ValueError as exc:
+        return [Error(str(exc), id="djslots.E009", obj=obj)]
     try:
         get_template(template_name)
     except TemplateDoesNotExist:
