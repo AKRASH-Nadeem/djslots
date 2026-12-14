@@ -3,7 +3,7 @@ djslots>=0.4.0
 Django>=5.2
 
 # Third-party integrations demonstrated in example_project
-django-htmx>=1.20
+django-htmx>=1.29.0
 django-waffle>=4.0
 django-flags>=5.0
 django-constance>=4.0
