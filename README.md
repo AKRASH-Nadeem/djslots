@@ -106,6 +106,16 @@ The full documentation at [akrash-nadeem.github.io/djslots](https://akrash-nadee
 
 ## Try the Live Demo (`example_project`)
 
+With Docker, no local Python or `uv` install is needed. From the repository root, run:
+
+```bash
+docker compose up
+```
+
+This builds the demo image, migrates the database, checks slot declarations, and serves the ISP CRM at <http://127.0.0.1:8000>.
+
+Alternatively, run it locally with `uv`:
+
 ```bash
 uv sync --extra dev
 pip install -r example_project/requirements.txt
